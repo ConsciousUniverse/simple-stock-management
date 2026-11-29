@@ -1,6 +1,7 @@
 import pytest
 
 from stock_manager.models import Item, ShopItem, TransferItem
+from stock_manager.views import transfer_to_shop
 
 pytestmark = pytest.mark.django_db
 
@@ -302,6 +303,66 @@ class TestCompleteTransfer:
         shop_item = ShopItem.objects.get(shop_user=shop_user, item=item)
         assert shop_item.quantity == 4
         assert not TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
+
+    def test_dispatch_without_a_transfer_request_rejected(
+        self, manager_client, shop_user, app_config, make_item
+    ):
+        # Nothing was requested, so nothing may be dispatched.
+        item = make_item(quantity=10)
+        response = manager_client.post(
+            "/api/complete-transfer/", self.payload(quantity=4), format="json"
+        )
+        assert response.status_code == 400
+        assert "already been dispatched or cancelled" in response.json()["detail"]
+        item.refresh_from_db()
+        assert item.quantity == 10
+        assert not ShopItem.objects.filter(shop_user=shop_user, item=item).exists()
+
+    def test_same_transfer_cannot_be_dispatched_twice(
+        self, manager_client, shop_user, app_config, make_item
+    ):
+        # A second dispatch, e.g. from a page that has not been refreshed,
+        # used to move the stock again.
+        item = make_item(quantity=10)
+        TransferItem.objects.create(
+            shop_user=shop_user, item=item, quantity=4, ordered=True
+        )
+        first = manager_client.post(
+            "/api/complete-transfer/", self.payload(quantity=4), format="json"
+        )
+        second = manager_client.post(
+            "/api/complete-transfer/", self.payload(quantity=4), format="json"
+        )
+        assert first.status_code == 200
+        assert second.status_code == 400
+        assert "already been dispatched or cancelled" in second.json()["detail"]
+        item.refresh_from_db()
+        assert item.quantity == 6
+        assert ShopItem.objects.get(shop_user=shop_user, item=item).quantity == 4
+
+    def test_dispatch_refused_mid_transaction_keeps_the_request(
+        self, shop_user, app_config, make_item
+    ):
+        # The request is used up in the same transaction that moves the
+        # stock, so a dispatch that fails part way leaves it pending.
+        item = make_item(quantity=10)
+        TransferItem.objects.create(
+            shop_user=shop_user, item=item, quantity=4, ordered=True
+        )
+        # Stock falls after the item was read, so only the guarded update fails.
+        Item.objects.filter(pk=item.pk).update(quantity=2)
+        with pytest.raises(ValueError, match="Not enough stock"):
+            transfer_to_shop(
+                item=item,
+                shop_user=shop_user.id,
+                transfer_quantity=4,
+                complete=True,
+                manager=True,
+            )
+        assert TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
+        item.refresh_from_db()
+        assert item.quantity == 2
+        assert not ShopItem.objects.filter(shop_user=shop_user, item=item).exists()
 
     def test_dispatch_rejects_negative_quantity(
         self, manager_client, shop_user, app_config, make_item

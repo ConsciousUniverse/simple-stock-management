@@ -342,11 +342,21 @@ def transfer_to_shop(
             xfer_item.save()
         else:
             # Dispatch: move stock from the warehouse to the shop. The
+            # transfer request is used up first, in the same transaction, so
+            # a request that does not exist (or was already dispatched, e.g.
+            # from a page that has not been refreshed) cannot move stock. The
             # warehouse decrement is a single conditional UPDATE, so two
             # concurrent dispatches cannot oversell (guards against a
             # check-then-update race).
             shop_user = User.objects.get(id=shop_user)
             with transaction.atomic():
+                claimed, _ = TransferItem.objects.filter(
+                    item=item, shop_user=shop_user
+                ).delete()
+                if not claimed:
+                    raise LookupError(
+                        "There is no transfer request to dispatch; it has already been dispatched or cancelled."
+                    )
                 rows = Item.objects.filter(
                     pk=item.pk, quantity__gte=transfer_quantity
                 ).update(quantity=F("quantity") - transfer_quantity)
@@ -358,7 +368,6 @@ def transfer_to_shop(
                 ShopItem.objects.filter(pk=shop_item.pk).update(
                     quantity=F("quantity") + transfer_quantity
                 )
-                TransferItem.objects.filter(item=item, shop_user=shop_user).delete()
             item.refresh_from_db()
 
 
