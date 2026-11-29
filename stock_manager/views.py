@@ -321,9 +321,13 @@ def transfer_to_shop(
             "Transfers are disabled as the warehouse is being maintained. Please try again later."
         )
     if cancel:
-        transfer_item = TransferItem.objects.get(
-            item=item, shop_user=shop_user
-        ).delete()
+        try:
+            transfer = TransferItem.objects.get(item=item, shop_user=shop_user)
+        except TransferItem.DoesNotExist:
+            raise LookupError(
+                "There is nothing to cancel; this transfer has already been dispatched or cancelled."
+            ) from None
+        transfer.delete()
     else:
         transfer_quantity = int(transfer_quantity)
         if transfer_quantity <= 0:

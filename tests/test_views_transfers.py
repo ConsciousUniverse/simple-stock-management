@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 
 from stock_manager.models import Item, ShopItem, TransferItem
@@ -549,13 +551,18 @@ class TestCompleteTransfer:
         assert not TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
 
     def test_cancel_of_nonexistent_transfer_rejected(
-        self, manager_client, shop_user, app_config, make_item
+        self, manager_client, shop_user, app_config, make_item, caplog
     ):
+        # A transfer that has gone cannot be cancelled; the message says so,
+        # and it is not logged as an unexpected error.
         make_item(quantity=10)
-        response = manager_client.post(
-            "/api/complete-transfer/", self.payload(cancel="true"), format="json"
-        )
+        with caplog.at_level(logging.ERROR):
+            response = manager_client.post(
+                "/api/complete-transfer/", self.payload(cancel="true"), format="json"
+            )
         assert response.status_code == 400
+        assert "nothing to cancel" in response.json()["detail"]
+        assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
 
     def test_manager_can_dispatch_during_maintenance(
         self, manager_client, shop_user, app_config, make_item
