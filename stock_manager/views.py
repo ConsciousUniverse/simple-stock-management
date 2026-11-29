@@ -417,7 +417,7 @@ def complete_transfer(request):
     sku = request.data.get("sku")
     quantity = request.data.get("quantity")
     shop_user_id = request.data.get("shop_user_id")
-    cancel = True if request.data.get("cancel") == "true" else False
+    cancel = str(request.data.get("cancel")).lower() == "true"
     try:
         shop_user = User.objects.get(username=shop_user_id)
         shop_user_id = shop_user.id

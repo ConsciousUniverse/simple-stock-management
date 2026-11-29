@@ -1,6 +1,14 @@
 # Release Notes
 
-## v5.3.0-beta — 2026-07-06
+## v5.3.1-beta (2026-11-29)
+
+This release fixes one bug in the transfer API. It adds no dependencies and changes no settings or database tables.
+
+### Fixed
+
+- **Cancel flag sent as a JSON boolean.** The complete-transfer endpoint treated only the string `"true"` as a cancel, so a client that sent the flag as a JSON boolean had a manager's cancel treated as a dispatch (which moved the stock to the shop whenever a valid quantity came with it) and a shop user's cancel refused. A JSON `true` now cancels, as do the strings `"true"` and `"True"`. The app's own frontend sends the string, so it was not affected.
+
+## v5.3.0-beta (2026-07-06)
 
 This release adds a full automated test suite, fixes a batch of functional
 bugs surfaced by that suite, and completes a focused security review whose
@@ -14,25 +22,25 @@ test tooling is a development-only dependency.
 
 A focused security review was carried out for this release. All identified
 issues have been fixed, and several defence-in-depth measures added. This is
-not a substitute for a professional third-party audit — continue to deploy
+not a substitute for a professional third-party audit; continue to deploy
 with the precautions in the README.
 
-- **Stored cross-site scripting (XSS) — fixed.** Item SKUs and descriptions
+- **Stored cross-site scripting (XSS) fixed.** Item SKUs and descriptions
   (and shop usernames) were rendered into the dashboard without escaping, so a
   hostile value stored in the database executed as script in the browser of
   every user who viewed it. All server-supplied values are now HTML-escaped on
   render, and the transfer/delete action buttons no longer build inline
   `onclick` handlers from the SKU (they use delegated handlers reading data
   attributes).
-- **Broken access control on item creation — fixed.** `POST /api/items/` had
+- **Broken access control on item creation fixed.** `POST /api/items/` had
   no manager check (unlike update and delete), letting any authenticated user
   create or silently reactivate warehouse items. It is now restricted to the
   `managers` group.
-- **Insecure direct object reference (IDOR) on transfer cancellation — fixed.**
+- **Insecure direct object reference (IDOR) on transfer cancellation fixed.**
   The complete-transfer endpoint trusted the `shop_user_id` in the request
   body, so a shop user could cancel another user's pending transfer.
   Non-managers may now only cancel their own transfers.
-- **Excel/CSV formula injection on export — fixed.** Exported spreadsheet
+- **Excel/CSV formula injection on export fixed.** Exported spreadsheet
   cells beginning with a formula trigger (`= + - @`) are now neutralised so
   they are not executed when a manager opens the downloaded file.
 - **HTTPS/cookie hardening added.** When `DEBUG` is off, the app now sets
@@ -47,7 +55,7 @@ with the precautions in the README.
   `eval`/WebAssembly. As defence-in-depth this blocks an injected payload from
   loading an external cryptominer or malware script and from exfiltrating data
   to an external server.
-- **Read-only stock/transfer API — hardened.** The `shop_items` and
+- **Read-only stock/transfer API hardened.** The `shop_items` and
   `transfer_items` endpoints are now read-only (stock is only ever moved via
   the dedicated transfer/complete endpoints), removing unused write verbs.
 
@@ -99,7 +107,7 @@ A follow-up review pass added further defence-in-depth:
 - **Removed a dead API endpoint.** The unused `auth/token/` token-auth
   endpoint (token authentication was never configured) has been removed.
 
-### Added — automated tests
+### Added: automated tests
 
 - A full **pytest** suite covering models, serializers, pagination, the REST
   API and permissions, the transfer lifecycle, Excel import/export and the
@@ -124,7 +132,7 @@ A follow-up review pass added further defence-in-depth:
   `CONTENT_SECURITY_POLICY` in `ssm/settings.py` to match, or the resources
   will be blocked.
 - **CSRF cookie is intentionally readable by JavaScript** (not `HttpOnly`),
-  because the frontend reads the token from it — this is by design, not a
+  because the frontend reads the token from it; this is by design, not a
   regression.
 
 ### Running the tests

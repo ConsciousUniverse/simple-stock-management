@@ -416,6 +416,37 @@ class TestCompleteTransfer:
         assert response.status_code == 200
         assert not TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
 
+    @pytest.mark.parametrize(
+        "cancel", [True, "True"], ids=["json-boolean", "capitalised-string"]
+    )
+    def test_manager_cancel_accepts_boolean_flag(
+        self, manager_client, shop_user, app_config, make_item, cancel
+    ):
+        # A JSON boolean cancel flag used to be read as a dispatch, moving the stock.
+        item = make_item(quantity=10)
+        TransferItem.objects.create(
+            shop_user=shop_user, item=item, quantity=4, ordered=True
+        )
+        response = manager_client.post(
+            "/api/complete-transfer/", self.payload(cancel=cancel), format="json"
+        )
+        assert response.status_code == 200
+        assert not TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
+        item.refresh_from_db()
+        assert item.quantity == 10
+        assert not ShopItem.objects.filter(shop_user=shop_user, item=item).exists()
+
+    def test_shop_user_cancel_accepts_json_boolean(
+        self, shop_client, shop_user, app_config, make_item
+    ):
+        item = make_item(quantity=10)
+        TransferItem.objects.create(shop_user=shop_user, item=item, quantity=4)
+        response = shop_client.post(
+            "/api/complete-transfer/", self.payload(cancel=True), format="json"
+        )
+        assert response.status_code == 200
+        assert not TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
+
     def test_cancel_of_nonexistent_transfer_rejected(
         self, manager_client, shop_user, app_config, make_item
     ):

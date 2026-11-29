@@ -10,11 +10,11 @@ This is an entire rewrite of the earlier (pre-V5) 'Simple Stock Management' app,
 
 ## Security
 
-A focused AI security review (carried out over two passes) was undertaken for the v5.3.0-beta release. The issues it identified — including a stored cross-site scripting (XSS) flaw, a broken access-control check on item creation, an insecure direct object reference on transfer cancellation, and spreadsheet formula injection on export — have been fixed, and defence-in-depth measures added (a Content-Security-Policy, HTTPS/secure-cookie hardening, read-only stock endpoints, output escaping in the dashboard and notification emails, and non-revealing API error messages). See the [release notes](RELEASE_NOTES.md) for the full list.
+A focused AI security review (carried out over two passes) was undertaken for the v5.3.0-beta release. The issues it identified, including a stored cross-site scripting (XSS) flaw, a broken access-control check on item creation, an insecure direct object reference on transfer cancellation, and spreadsheet formula injection on export, have been fixed, and defence-in-depth measures added (a Content-Security-Policy, HTTPS/secure-cookie hardening, read-only stock endpoints, output escaping in the dashboard and notification emails, and non-revealing API error messages). See the [release notes](RELEASE_NOTES.md) for the full list.
 
 This is **not** a substitute for a professional third-party audit, and the app has not undergone one. Undiscovered vulnerabilities may still exist. Please continue to deploy conservatively:
 
-- Deploy on a server that has **no access** to your primary systems, or indeed any system where compromise could reveal personally identifiable information or other sensitive data — for example, a standalone VPS machine.
+- Deploy on a server that has **no access** to your primary systems, or indeed any system where compromise could reveal personally identifiable information or other sensitive data (for example, a standalone VPS machine).
 - Remember to remotely back up the sqlite database.
 - Keep the Python dependencies updated to the latest versions, to ensure patching of any discovered vulnerabilities (this may be achieved through your python package manager, such as pip or pipenv).
 - Run behind a TLS-terminating reverse proxy (see the installation steps below); with `DEBUG=False` the app enables secure cookies, HSTS and HTTPS redirection, and expects the proxy to set the `X-Forwarded-Proto` header.
@@ -131,7 +131,7 @@ Run all commands from the project root:
 
 ```bash
 pipenv run pytest                        # full suite (includes the browser e2e tests)
-pipenv run pytest -m "not e2e"           # backend only — faster, no browser needed
+pipenv run pytest -m "not e2e"           # backend only, faster, no browser needed
 pipenv run pytest -q                     # quieter output
 pipenv run pytest tests/test_security.py # a single test file
 pipenv run pytest -k transfer            # only tests whose name matches "transfer"
@@ -141,7 +141,7 @@ Notes:
 
 - The suite uses a dedicated `ssm.settings_test` module (configured in
   `pytest.ini`), so it ignores your local `.env` and does not touch your real
-  `db.sqlite3` — the test database is created and destroyed automatically.
+  `db.sqlite3`; the test database is created and destroyed automatically.
 - The end-to-end tests (marked `e2e`) drive a real headless Chromium browser
   and therefore need the `playwright install chromium` step above. If you are
   offline or want to skip them, use `-m "not e2e"` to run the backend tests
@@ -153,10 +153,10 @@ Simpler Stock Management is licensed under the GPLv3. See the [LICENSE](LICENSE)
 
 ## Current Version
 
-v5.3.0-beta
+v5.3.1-beta
 
 See the [release notes](RELEASE_NOTES.md) for what changed.
 
 ## Author
 
-Dan Bright - [GitHub](https://github.com/consciousuniverse), <github@danbright.uk>
+Dan Bright - [GitHub](https://github.com/consciousuniverse), <github@danbright.uk> (now, in this current version, 'authorship' is managing code generation by Anthropic's Claude Code Opus 5.5).
