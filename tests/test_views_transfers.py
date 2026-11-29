@@ -340,6 +340,25 @@ class TestCompleteTransfer:
         assert item.quantity == 6
         assert ShopItem.objects.get(shop_user=shop_user, item=item).quantity == 4
 
+    def test_unsubmitted_transfer_cannot_be_dispatched(
+        self, manager_client, shop_user, app_config, make_item
+    ):
+        # The shop user has not sent this request yet, so it is not ready to
+        # dispatch.
+        item = make_item(quantity=10)
+        TransferItem.objects.create(shop_user=shop_user, item=item, quantity=4)
+        response = manager_client.post(
+            "/api/complete-transfer/", self.payload(quantity=4), format="json"
+        )
+        assert response.status_code == 400
+        assert "not been submitted" in response.json()["detail"]
+        item.refresh_from_db()
+        assert item.quantity == 10
+        assert not ShopItem.objects.filter(shop_user=shop_user, item=item).exists()
+        assert TransferItem.objects.filter(
+            shop_user=shop_user, item=item, ordered=False
+        ).exists()
+
     def test_dispatch_refused_mid_transaction_keeps_the_request(
         self, shop_user, app_config, make_item
     ):
