@@ -5,7 +5,9 @@ Each test asserts the *secure* behaviour for a vulnerability found in the
 security audit, so a regression re-introducing the flaw fails the suite.
 """
 
+import tomllib
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from openpyxl import load_workbook
@@ -470,3 +472,20 @@ class TestListSortingLimitedToPageColumns:
 
         assert self.skus(client.get(f"{url}?ordering={column}")) == ["A", "B"]
         assert self.skus(client.get(f"{url}?ordering=-{column}")) == ["B", "A"]
+
+
+class TestDependencies:
+    """
+    The Pipfile must name python-dotenv, which provides the `dotenv` module the
+    settings import. The package called "dotenv" is a deprecated placeholder
+    from a different publisher that contains no code and only pulls in
+    python-dotenv, so naming it made every install trust an extra PyPI account
+    for no benefit.
+    """
+
+    def test_pipfile_names_python_dotenv_not_dotenv(self):
+        pipfile = Path(__file__).resolve().parent.parent / "Pipfile"
+        packages = tomllib.loads(pipfile.read_text())["packages"]
+        names = {name.lower().replace("_", "-") for name in packages}
+        assert "python-dotenv" in names
+        assert "dotenv" not in names
