@@ -20,6 +20,16 @@ This is **not** a substitute for a professional third-party audit, and the app h
 - Remember to remotely back up the sqlite database.
 - Keep the Python dependencies updated to the latest versions, to ensure patching of any discovered vulnerabilities (this may be achieved through your python package manager, such as pip, uv or pipenv).
 - Run behind a TLS-terminating reverse proxy (see the installation steps below); with `DEBUG=False` the app enables secure cookies, HSTS and HTTPS redirection, and expects the proxy to set the `X-Forwarded-Proto` header.
+- Limit the admin section to your own IP address at the reverse proxy, as it can change any user, password or setting. For example, with NGINX:
+
+    ```nginx
+    location /admin/ {
+        allow 203.0.113.10;  # your IP address
+        deny all;
+        # plus the same proxy settings as your main location block, e.g.
+        proxy_pass http://unix:/home/django/ssm-gunicorn.socket;
+    }
+    ```
 
 ## Features & Usage
 
