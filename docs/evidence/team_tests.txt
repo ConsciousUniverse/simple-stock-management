@@ -1,0 +1,8 @@
+..........................................................               [100%]
+=============================== warnings summary ===============================
+../.local/share/virtualenvs/simple-stock-management-ss-qsvYv/lib/python3.12/site-packages/pytest_django/plugin.py:394
+  /home/minahassan/.local/share/virtualenvs/simple-stock-management-ss-qsvYv/lib/python3.12/site-packages/pytest_django/plugin.py:394: RemovedInDjango2028Warning: The EMAIL_BACKEND setting is deprecated. Migrate to MAILERS before Django 2028.
+    dj_settings.DATABASES  # noqa: B018
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+58 passed, 1 warning in 2.96s

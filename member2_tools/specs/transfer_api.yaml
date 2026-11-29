@@ -1,0 +1,365 @@
+openapi: 3.0.3
+info:
+  title: simple stock management - transfer api (member 2 specification)
+  version: 1.0.0-original
+  description: |
+    describes how the transfer endpoints behave in the pinned baseline code.
+    nothing here was invented: every constraint was read from stock_manager/views.py
+    and then confirmed by calling the real api.
+
+    vendor extensions (x-...) are read by member2_tools/generator:
+      x-invalid-status          http status returned when this field is invalid (default 400)
+      x-reference               the value must point at an existing record (item sku, username)
+      x-dynamic-maximum         upper bound that depends on live data (warehouse stock)
+      x-numeric-string-accepted the code also accepts "5" (a numeric string) as an integer
+      x-enforced                false means the schema describes the intended contract but the code does not check it
+      x-required-when           field is optional in the schema but needed in some situations
+servers:
+  - url: http://127.0.0.1:8000
+security:
+  - sessionAuth: []
+tags:
+  - name: transfers
+  - name: read-back
+  - name: maintenance
+paths:
+  /api/transfer/:
+    post:
+      tags: [transfers]
+      operationId: requestTransfer
+      summary: shop user creates or amends a pending transfer request
+      description: |
+        checks run in this order: maintenance mode, shop_users group, quantity parses
+        as an integer, quantity > 0, sku exists, quantity <= warehouse stock,
+        existing row is not already ordered. warehouse stock is NOT reduced here.
+        one pending row exists per (shop user, item); a repeat request overwrites its quantity.
+      x-allowed-roles: [shop_users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+      responses:
+        '200':
+          description: request stored (created or amended). body detail is "Transfer successful."
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+        '400':
+          description: |
+            business rule rejection. detail is one of
+            "Transfer quantity must be an integer.",
+            "Transfer quantity must be greater than zero.",
+            "Not enough stock to transfer",
+            "This item has already been ordered and is awaiting dispatch. ..." (ordered rows cannot be amended),
+            or a generic "An unexpected error occurred ..." message.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+        '403':
+          description: |
+            not allowed. detail is "Transfers are disabled as the warehouse is being maintained. ..."
+            (maintenance mode, checked first), "Permission denied." (caller is not in shop_users)
+            or "Authentication credentials were not provided." (anonymous).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+        '404':
+          description: no item with that sku. detail is "Item not found."
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+  /api/submit-transfer-request/:
+    post:
+      tags: [transfers]
+      operationId: submitTransferRequest
+      summary: shop user submits every pending request they own (pending -> ordered)
+      description: |
+        takes no body. any authenticated user may call it (there is no group check),
+        but it only touches rows owned by the caller with ordered=false.
+      x-allowed-roles: [any authenticated user]
+      responses:
+        '200':
+          description: all pending rows of the caller are now ordered. detail is "Transfer successfully submitted."
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+        '400':
+          description: |
+            detail is "There were no outstanding items to request!" when nothing is pending,
+            or a generic "An unexpected error occurred while submitting ..." message.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+        '403':
+          description: maintenance mode ("Transfers cannot proceed while the warehouse is under maintenance. ...") or anonymous caller.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+  /api/complete-transfer/:
+    post:
+      tags: [transfers]
+      operationId: completeTransfer
+      summary: manager dispatches a transfer, or a manager / owning shop user cancels it
+      description: |
+        dispatch (cancel is anything other than the exact string "true"):
+        warehouse stock goes down, the shop user's stock goes up, the pending row is deleted.
+        cancel (cancel is exactly "true"): the pending row is deleted, no stock moves.
+        checks run in this order: shop_user_id exists, permission, quantity (dispatch only),
+        sku exists, maintenance (non-managers only), stock.
+        the code does not look up or compare the pending transfer when dispatching.
+      x-allowed-roles: [managers (dispatch and cancel), shop_users (cancel own transfers only)]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteTransferRequest'
+      responses:
+        '200':
+          description: action done. detail is "Transfer action successful."
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+        '400':
+          description: |
+            detail is one of "Shop user not found.", "Quantity must be a positive integer.",
+            "Not enough stock to transfer", the maintenance message (non-managers), or a generic
+            "An unexpected error occurred while processing the transfer action." message
+            (this generic message is also what cancelling a non-existent transfer returns).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+        '403':
+          description: |
+            "Permission denied. User is not in managers group." (non-manager tried to dispatch),
+            "Permission denied. You may only cancel your own transfers." or anonymous caller.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+        '404':
+          description: no item with that sku. detail is "Item not found."
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+  /api/transfer_items/:
+    get:
+      tags: [read-back]
+      operationId: listTransferItems
+      summary: read-back of transfer rows
+      description: |
+        managers see every ORDERED row of every shop user. any other user sees only
+        their own rows (pending and ordered).
+      parameters:
+        - {name: search, in: query, schema: {type: string}, description: matches sku or description}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        '200':
+          description: one page of transfer rows
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PagedTransferItems'}
+        '403':
+          description: anonymous caller
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+  /api/shop_items/:
+    get:
+      tags: [read-back]
+      operationId: listShopItems
+      summary: read-back of shop stock
+      description: returns only the caller's own shop stock rows. the nested item shows current warehouse stock.
+      parameters:
+        - {name: search, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        '200':
+          description: one page of shop stock rows
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PagedShopItems'}
+        '403':
+          description: anonymous caller
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+  /api/set_edit_lock_status/:
+    post:
+      tags: [maintenance]
+      operationId: setEditLockStatus
+      summary: manager switches maintenance mode (edit lock) on or off
+      x-allowed-roles: [managers]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditLockRequest'
+      responses:
+        '200':
+          description: 'new state, returned as an object with one key, edit_lock (boolean)'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EditLockState'}
+        '403':
+          description: caller is not a manager ("Permission denied.") or anonymous
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+        '500':
+          description: |
+            observed behaviour, not a design goal: values django cannot read as a boolean
+            (for example "abc", null, []) raise an unhandled ValidationError.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+  /api/get_edit_lock_status/:
+    get:
+      tags: [maintenance]
+      operationId: getEditLockStatus
+      summary: current maintenance mode flag
+      responses:
+        '200':
+          description: current flag
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EditLockState'}
+        '403':
+          description: anonymous caller
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+components:
+  securitySchemes:
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+      description: |
+        django session cookie. unsafe methods also need the csrf token when used from a browser.
+        anonymous calls are answered with 403 (not 401).
+  schemas:
+    Detail:
+      type: object
+      properties:
+        detail: {type: string}
+    TransferQuantity:
+      type: integer
+      minimum: 1
+      x-dynamic-maximum: warehouse_stock
+      x-numeric-string-accepted: true
+      description: |
+        whole number of units. must be at least 1. the upper limit is the live warehouse
+        stock of the item (a request for exactly the stock is accepted, stock + 1 is not).
+        the code parses with int(str(value)), so "5" is accepted as well as 5.
+    TransferRequest:
+      type: object
+      required: [sku, transfer_quantity]
+      properties:
+        sku:
+          type: string
+          x-reference: Item.sku
+          x-invalid-status: 404
+          example: SKU-1
+          description: sku of an existing item. unknown, empty, missing or non-string values all give 404.
+        transfer_quantity:
+          $ref: '#/components/schemas/TransferQuantity'
+    CompleteTransferRequest:
+      type: object
+      required: [sku, shop_user_id]
+      x-required-when:
+        quantity: "cancel is not the string 'true' (dispatch)"
+      properties:
+        sku:
+          type: string
+          x-reference: Item.sku
+          x-invalid-status: 404
+          example: SKU-1
+        shop_user_id:
+          type: string
+          x-reference: User.username
+          example: shop1
+          description: despite the name this is the USERNAME of the shop user, not a numeric id. unknown values give 400.
+        quantity:
+          $ref: '#/components/schemas/TransferQuantity'
+        cancel:
+          type: string
+          enum: ['true', 'false']
+          default: 'false'
+          x-enforced: false
+          description: |
+            intended contract used by the web ui. the code only tests (cancel == "true"); any other
+            value, including json true, "TRUE" or 1, silently means dispatch. see defect D4.
+    EditLockRequest:
+      type: object
+      properties:
+        edit_lock_status:
+          type: boolean
+          default: false
+          x-invalid-status: 500
+    EditLockState:
+      type: object
+      properties:
+        edit_lock: {type: boolean}
+    UserSummary:
+      type: object
+      properties:
+        id: {type: integer}
+        username: {type: string}
+        email: {type: string}
+        groups:
+          type: array
+          items: {type: integer}
+    ItemSummary:
+      type: object
+      properties:
+        sku: {type: string, maxLength: 100}
+        description: {type: string, maxLength: 250}
+        retail_price: {type: string}
+        quantity: {type: integer, minimum: 0, description: current warehouse stock}
+    TransferItemRecord:
+      type: object
+      properties:
+        shop_user: {$ref: '#/components/schemas/UserSummary'}
+        item: {$ref: '#/components/schemas/ItemSummary'}
+        quantity: {type: integer}
+        ordered: {type: boolean, description: 'false means pending, true means ordered'}
+        last_updated: {type: string, format: date-time}
+    ShopItemRecord:
+      type: object
+      properties:
+        shop_user: {$ref: '#/components/schemas/UserSummary'}
+        item: {$ref: '#/components/schemas/ItemSummary'}
+        quantity: {type: integer, description: units held by the shop user}
+        last_updated: {type: string, format: date-time}
+        item_is_active: {type: boolean}
+        item_description: {type: string}
+        item_sku: {type: string}
+    PagedTransferItems:
+      type: object
+      properties:
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/TransferItemRecord'}
+        current_page: {type: integer}
+        total_pages: {type: integer}
+        previous: {type: string, nullable: true}
+        next: {type: string, nullable: true}
+        previous_page_number: {type: integer, nullable: true}
+        next_page_number: {type: integer, nullable: true}
+    PagedShopItems:
+      type: object
+      properties:
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/ShopItemRecord'}
+        current_page: {type: integer}
+        total_pages: {type: integer}
+        previous: {type: string, nullable: true}
+        next: {type: string, nullable: true}
+        previous_page_number: {type: integer, nullable: true}
+        next_page_number: {type: integer, nullable: true}

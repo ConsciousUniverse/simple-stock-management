@@ -1,0 +1,14 @@
+original:
+spec: simple stock management - transfer api (member 2 specification) (1.0.0-original)
+total cases: 77
+  by technique: {'BVA': 12, 'EP': 65}
+  by validity : {'invalid': 56, 'valid': 21}
+  by field    : {'cancel': 11, 'edit_lock_status': 7, 'quantity': 16, 'shop_user_id': 9, 'sku': 18, 'transfer_quantity': 16}
+modified:
+spec: simple stock management - transfer api (member 2 specification, MODIFIED constraints) (1.0.0-modified)
+total cases: 85
+  by technique: {'BVA': 18, 'EP': 67}
+  by validity : {'invalid': 60, 'valid': 25}
+  by field    : {'cancel': 11, 'edit_lock_status': 7, 'quantity': 20, 'shop_user_id': 9, 'sku': 18, 'transfer_quantity': 20}
+comparison totals: {'cases_before': 77, 'cases_after': 85, 'partitions_added': 8, 'partitions_removed': 0, 'partitions_value_changed': 12, 'partitions_unchanged': 65, 'verdict_flips': 2}
+files written to /home/minahassan/simple-stock-management/member2_tools/generated

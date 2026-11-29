@@ -1,0 +1,31 @@
+........................................................................ [ 29%]
+..................................................................xxxxxx [ 58%]
+xxxxxxxxxxxxx........................................................... [ 87%]
+...............................                                          [100%]
+=============================== warnings summary ===============================
+../.local/share/virtualenvs/simple-stock-management-ss-qsvYv/lib/python3.12/site-packages/pytest_django/plugin.py:394
+  /home/minahassan/.local/share/virtualenvs/simple-stock-management-ss-qsvYv/lib/python3.12/site-packages/pytest_django/plugin.py:394: RemovedInDjango2028Warning: The EMAIL_BACKEND setting is deprecated. Migrate to MAILERS before Django 2028.
+    dj_settings.DATABASES  # noqa: B018
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+XFAIL tests/member2/test_m2_defects_desired.py::test_d1_dispatch_without_a_transfer_is_rejected - D1: dispatch must need an existing transfer
+XFAIL tests/member2/test_m2_defects_desired.py::test_d2_dispatch_of_an_unsubmitted_transfer_is_rejected - D2: dispatch must wait for the shop user to submit
+XFAIL tests/member2/test_m2_defects_desired.py::test_d3_dispatching_a_different_quantity_is_rejected[fewer] - D3: dispatch must match the requested quantity
+XFAIL tests/member2/test_m2_defects_desired.py::test_d3_dispatching_a_different_quantity_is_rejected[more] - D3: dispatch must match the requested quantity
+XFAIL tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.enum.not_listed-_not-in-enum_] - D4: an invalid cancel flag must be rejected, not treated as dispatch
+XFAIL tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.enum.case_variant-_TRUE_] - D4: an invalid cancel flag must be rejected, not treated as dispatch
+XFAIL tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.enum.empty-__] - D4: an invalid cancel flag must be rejected, not treated as dispatch
+XFAIL tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.type.decimal-1.5] - D4: an invalid cancel flag must be rejected, not treated as dispatch
+XFAIL tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.type.boolean-True] - D4: an invalid cancel flag must be rejected, not treated as dispatch
+XFAIL tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.type.null-None] - D4: an invalid cancel flag must be rejected, not treated as dispatch
+XFAIL tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.type.array-__] - D4: an invalid cancel flag must be rejected, not treated as dispatch
+XFAIL tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.type.object-__] - D4: an invalid cancel flag must be rejected, not treated as dispatch
+XFAIL tests/member2/test_m2_defects_desired.py::test_d4_json_true_does_not_move_stock - D4: json true must never move stock (it should cancel or be rejected)
+XFAIL tests/member2/test_m2_defects_desired.py::test_d5_dispatch_to_a_non_shop_user_is_rejected[manager-account] - D5: only shop users may receive dispatched stock
+XFAIL tests/member2/test_m2_defects_desired.py::test_d5_dispatch_to_a_non_shop_user_is_rejected[no-group-account] - D5: only shop users may receive dispatched stock
+XFAIL tests/member2/test_m2_defects_desired.py::test_d6_second_dispatch_of_the_same_transfer_is_rejected - D6: a finished transfer must not be dispatchable again
+XFAIL tests/member2/test_m2_defects_desired.py::test_d7_cancelling_a_missing_transfer_gives_a_specific_error - D7: cancelling nothing should say so clearly
+XFAIL tests/member2/test_m2_defects_desired.py::test_d8_requesting_an_inactive_item_is_rejected - D8: inactive items should behave as not found
+XFAIL tests/member2/test_m2_defects_desired.py::test_d9_invalid_maintenance_value_is_a_client_error - D9: a bad maintenance value should be a 400, not a crash
+228 passed, 19 xfailed, 1 warning in 7.91s

@@ -1,0 +1,239 @@
+{
+  "constraints": [
+    {
+      "operation": "POST /api/complete-transfer/",
+      "field": "quantity",
+      "keyword": "maximum",
+      "before": "(absent)",
+      "after": 50
+    },
+    {
+      "operation": "POST /api/complete-transfer/",
+      "field": "quantity",
+      "keyword": "minimum",
+      "before": 1,
+      "after": 2
+    },
+    {
+      "operation": "POST /api/transfer/",
+      "field": "transfer_quantity",
+      "keyword": "maximum",
+      "before": "(absent)",
+      "after": 50
+    },
+    {
+      "operation": "POST /api/transfer/",
+      "field": "transfer_quantity",
+      "keyword": "minimum",
+      "before": 1,
+      "after": 2
+    }
+  ],
+  "partitions": {
+    "added": [
+      {
+        "id": "POST /api/transfer/|transfer_quantity|bva.upper.below",
+        "field": "transfer_quantity",
+        "partition": "just below maximum (50)",
+        "value": "49",
+        "validity": "valid",
+        "technique": "BVA"
+      },
+      {
+        "id": "POST /api/transfer/|transfer_quantity|bva.upper.at",
+        "field": "transfer_quantity",
+        "partition": "at maximum (50)",
+        "value": "50",
+        "validity": "valid",
+        "technique": "BVA"
+      },
+      {
+        "id": "POST /api/transfer/|transfer_quantity|bva.upper.above",
+        "field": "transfer_quantity",
+        "partition": "above maximum (50)",
+        "value": "51",
+        "validity": "invalid",
+        "technique": "BVA"
+      },
+      {
+        "id": "POST /api/transfer/|transfer_quantity|ep.invalid.above_range",
+        "field": "transfer_quantity",
+        "partition": "far above range",
+        "value": "60",
+        "validity": "invalid",
+        "technique": "EP"
+      },
+      {
+        "id": "POST /api/complete-transfer/|quantity|bva.upper.below",
+        "field": "quantity",
+        "partition": "just below maximum (50)",
+        "value": "49",
+        "validity": "valid",
+        "technique": "BVA"
+      },
+      {
+        "id": "POST /api/complete-transfer/|quantity|bva.upper.at",
+        "field": "quantity",
+        "partition": "at maximum (50)",
+        "value": "50",
+        "validity": "valid",
+        "technique": "BVA"
+      },
+      {
+        "id": "POST /api/complete-transfer/|quantity|bva.upper.above",
+        "field": "quantity",
+        "partition": "above maximum (50)",
+        "value": "51",
+        "validity": "invalid",
+        "technique": "BVA"
+      },
+      {
+        "id": "POST /api/complete-transfer/|quantity|ep.invalid.above_range",
+        "field": "quantity",
+        "partition": "far above range",
+        "value": "60",
+        "validity": "invalid",
+        "technique": "EP"
+      }
+    ],
+    "removed": [],
+    "value_changed": [
+      {
+        "id": "POST /api/transfer/|transfer_quantity|bva.lower.below",
+        "partition_before": "below minimum (1)",
+        "partition_after": "below minimum (2)",
+        "value_before": "0",
+        "value_after": "1",
+        "validity_before": "invalid",
+        "validity_after": "invalid"
+      },
+      {
+        "id": "POST /api/transfer/|transfer_quantity|bva.lower.at",
+        "partition_before": "at minimum (1)",
+        "partition_after": "at minimum (2)",
+        "value_before": "1",
+        "value_after": "2",
+        "validity_before": "valid",
+        "validity_after": "valid"
+      },
+      {
+        "id": "POST /api/transfer/|transfer_quantity|bva.lower.above",
+        "partition_before": "just above minimum (1)",
+        "partition_after": "just above minimum (2)",
+        "value_before": "2",
+        "value_after": "3",
+        "validity_before": "valid",
+        "validity_after": "valid"
+      },
+      {
+        "id": "POST /api/transfer/|transfer_quantity|ep.valid.nominal",
+        "partition_before": "valid whole number",
+        "partition_after": "valid whole number",
+        "value_before": "5",
+        "value_after": "26",
+        "validity_before": "valid",
+        "validity_after": "valid"
+      },
+      {
+        "id": "POST /api/transfer/|transfer_quantity|ep.valid.numeric_string",
+        "partition_before": "numeric string",
+        "partition_after": "numeric string",
+        "value_before": "'5'",
+        "value_after": "'26'",
+        "validity_before": "valid",
+        "validity_after": "valid"
+      },
+      {
+        "id": "POST /api/transfer/|transfer_quantity|ep.invalid.below_range",
+        "partition_before": "far below range",
+        "partition_after": "far below range",
+        "value_before": "-4",
+        "value_after": "-3",
+        "validity_before": "invalid",
+        "validity_after": "invalid"
+      },
+      {
+        "id": "POST /api/complete-transfer/|quantity|bva.lower.below",
+        "partition_before": "below minimum (1)",
+        "partition_after": "below minimum (2)",
+        "value_before": "0",
+        "value_after": "1",
+        "validity_before": "invalid",
+        "validity_after": "invalid"
+      },
+      {
+        "id": "POST /api/complete-transfer/|quantity|bva.lower.at",
+        "partition_before": "at minimum (1)",
+        "partition_after": "at minimum (2)",
+        "value_before": "1",
+        "value_after": "2",
+        "validity_before": "valid",
+        "validity_after": "valid"
+      },
+      {
+        "id": "POST /api/complete-transfer/|quantity|bva.lower.above",
+        "partition_before": "just above minimum (1)",
+        "partition_after": "just above minimum (2)",
+        "value_before": "2",
+        "value_after": "3",
+        "validity_before": "valid",
+        "validity_after": "valid"
+      },
+      {
+        "id": "POST /api/complete-transfer/|quantity|ep.valid.nominal",
+        "partition_before": "valid whole number",
+        "partition_after": "valid whole number",
+        "value_before": "5",
+        "value_after": "26",
+        "validity_before": "valid",
+        "validity_after": "valid"
+      },
+      {
+        "id": "POST /api/complete-transfer/|quantity|ep.valid.numeric_string",
+        "partition_before": "numeric string",
+        "partition_after": "numeric string",
+        "value_before": "'5'",
+        "value_after": "'26'",
+        "validity_before": "valid",
+        "validity_after": "valid"
+      },
+      {
+        "id": "POST /api/complete-transfer/|quantity|ep.invalid.below_range",
+        "partition_before": "far below range",
+        "partition_after": "far below range",
+        "value_before": "-4",
+        "value_after": "-3",
+        "validity_before": "invalid",
+        "validity_after": "invalid"
+      }
+    ],
+    "unchanged": 65
+  },
+  "verdicts": [
+    {
+      "operation": "POST /api/complete-transfer/",
+      "field": "quantity",
+      "value": "1",
+      "before": "valid",
+      "after": "invalid",
+      "why": "was at minimum (1) under the old rule, now below minimum (2)"
+    },
+    {
+      "operation": "POST /api/transfer/",
+      "field": "transfer_quantity",
+      "value": "1",
+      "before": "valid",
+      "after": "invalid",
+      "why": "was at minimum (1) under the old rule, now below minimum (2)"
+    }
+  ],
+  "totals": {
+    "cases_before": 77,
+    "cases_after": 85,
+    "partitions_added": 8,
+    "partitions_removed": 0,
+    "partitions_value_changed": 12,
+    "partitions_unchanged": 65,
+    "verdict_flips": 2
+  }
+}

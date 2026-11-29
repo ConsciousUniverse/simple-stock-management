@@ -15,6 +15,7 @@ openpyxl = "*"
 pytz = "*"
 pandas = "*"
 natsort = "*"
+pyyaml = "*"
 
 [dev-packages]
 pytest = "*"

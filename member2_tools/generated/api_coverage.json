@@ -1,0 +1,120 @@
+{
+  "C1_operations": {
+    "documented": 7,
+    "called": 7,
+    "missing": []
+  },
+  "C2_status_codes": {
+    "documented": 20,
+    "seen": 20,
+    "missing": []
+  },
+  "C3_generated_cases": {
+    "generated": 77,
+    "executed": 77,
+    "not_executed": []
+  },
+  "C4_unique_cases": {
+    "test_functions_with_requests": 203,
+    "unique_request_sequences": 174,
+    "duplicate_groups": 22,
+    "duplicates": [
+      [
+        "tests/member2/test_m2_api_ep_bva.py::test_transfer_quantity[transfer_quantity-bva.lower.at-1]",
+        "tests/member2/test_m2_api_ep_bva.py::test_transfer_sku[sku-ep.valid.existing_reference-_SKU-1_]"
+      ],
+      [
+        "tests/member2/test_m2_api_ep_bva.py::test_dispatch_quantity[quantity-bva.lower.at-1]",
+        "tests/member2/test_m2_defects_characterization.py::test_d3_dispatched_quantity_can_differ_from_the_requested_quantity[fewer-than-requested]",
+        "tests/member2/test_m2_defects_desired.py::test_d3_dispatching_a_different_quantity_is_rejected[fewer]"
+      ],
+      [
+        "tests/member2/test_m2_api_ep_bva.py::test_dispatch_quantity[quantity-bva.dynamic.below-stock-1]",
+        "tests/member2/test_m2_defects_characterization.py::test_d3_dispatched_quantity_can_differ_from_the_requested_quantity[more-than-requested]",
+        "tests/member2/test_m2_defects_desired.py::test_d3_dispatching_a_different_quantity_is_rejected[more]"
+      ],
+      [
+        "tests/member2/test_m2_api_ep_bva.py::test_dispatch_sku[sku-ep.valid.existing_reference-_SKU-1_]",
+        "tests/member2/test_m2_api_ep_bva.py::test_dispatch_shop_user_id[shop_user_id-ep.valid.existing_reference-_shop1_]",
+        "tests/member2/test_m2_api_ep_bva.py::test_cancel_flag_valid_values[cancel-ep.valid.enum.false-_false_]",
+        "tests/member2/test_m2_decision_tables.py::test_br4_dispatch_and_cancel_permissions[BR4-01]"
+      ],
+      [
+        "tests/member2/test_m2_api_ep_bva.py::test_cancel_flag_valid_values[cancel-ep.valid.enum.true-_true_]",
+        "tests/member2/test_m2_decision_tables.py::test_br4_dispatch_and_cancel_permissions[BR4-02]",
+        "tests/member2/test_m2_defects_characterization.py::test_d4_only_the_exact_lowercase_string_true_cancels"
+      ],
+      [
+        "tests/member2/test_m2_decision_tables.py::test_br1_only_shop_users_can_request[BR1-02]",
+        "tests/member2/test_m2_decision_tables.py::test_br2_quantity_rule[BR2-03]"
+      ],
+      [
+        "tests/member2/test_m2_decision_tables.py::test_br3_amend_rule[BR3-07]",
+        "tests/member2/test_m2_duplicates_readback.py::test_double_submit_second_call_is_rejected_and_changes_nothing"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d1_dispatch_with_no_transfer_row_succeeds_and_moves_stock",
+        "tests/member2/test_m2_defects_desired.py::test_d1_dispatch_without_a_transfer_is_rejected"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d2_dispatch_of_a_pending_unsubmitted_transfer_succeeds",
+        "tests/member2/test_m2_defects_desired.py::test_d2_dispatch_of_an_unsubmitted_transfer_is_rejected"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d4_every_invalid_cancel_value_is_treated_as_dispatch[cancel-ep.invalid.enum.not_listed-_not-in-enum_]",
+        "tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.enum.not_listed-_not-in-enum_]"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d4_every_invalid_cancel_value_is_treated_as_dispatch[cancel-ep.invalid.enum.case_variant-_TRUE_]",
+        "tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.enum.case_variant-_TRUE_]"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d4_every_invalid_cancel_value_is_treated_as_dispatch[cancel-ep.invalid.enum.empty-__]",
+        "tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.enum.empty-__]"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d4_every_invalid_cancel_value_is_treated_as_dispatch[cancel-ep.invalid.type.decimal-1.5]",
+        "tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.type.decimal-1.5]"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d4_every_invalid_cancel_value_is_treated_as_dispatch[cancel-ep.invalid.type.boolean-True]",
+        "tests/member2/test_m2_defects_characterization.py::test_d4_json_true_dispatches_instead_of_cancelling",
+        "tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.type.boolean-True]",
+        "tests/member2/test_m2_defects_desired.py::test_d4_json_true_does_not_move_stock"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d4_every_invalid_cancel_value_is_treated_as_dispatch[cancel-ep.invalid.type.null-None]",
+        "tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.type.null-None]"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d4_every_invalid_cancel_value_is_treated_as_dispatch[cancel-ep.invalid.type.array-__]",
+        "tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.type.array-__]"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d4_every_invalid_cancel_value_is_treated_as_dispatch[cancel-ep.invalid.type.object-__]",
+        "tests/member2/test_m2_defects_desired.py::test_d4_invalid_cancel_values_are_rejected[cancel-ep.invalid.type.object-__]"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d5_dispatch_to_a_user_outside_shop_users_succeeds[manager-account]",
+        "tests/member2/test_m2_defects_desired.py::test_d5_dispatch_to_a_non_shop_user_is_rejected[manager-account]"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d5_dispatch_to_a_user_outside_shop_users_succeeds[no-group-account]",
+        "tests/member2/test_m2_defects_desired.py::test_d5_dispatch_to_a_non_shop_user_is_rejected[no-group-account]"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d6_the_same_transfer_can_be_dispatched_twice_while_stock_lasts",
+        "tests/member2/test_m2_defects_desired.py::test_d6_second_dispatch_of_the_same_transfer_is_rejected"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d7_cancelling_a_missing_transfer_returns_the_generic_error_message",
+        "tests/member2/test_m2_defects_desired.py::test_d7_cancelling_a_missing_transfer_gives_a_specific_error"
+      ],
+      [
+        "tests/member2/test_m2_defects_characterization.py::test_d9_non_boolean_maintenance_value_crashes_with_500",
+        "tests/member2/test_m2_defects_desired.py::test_d9_invalid_maintenance_value_is_a_client_error"
+      ]
+    ]
+  },
+  "calls_recorded": 501
+}
