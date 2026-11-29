@@ -22,13 +22,20 @@ This is **not** a substitute for a professional third-party audit, and the app h
 - Run behind a TLS-terminating reverse proxy (see the installation steps below); with `DEBUG=False` the app enables secure cookies, HSTS and HTTPS redirection, and expects the proxy to set the `X-Forwarded-Proto` header.
 - Limit the admin section to your own IP address at the reverse proxy, as it can change any user, password or setting. For example, with NGINX:
 
-    ```nginx
+   ```nginx
     location /admin/ {
         allow 203.0.113.10;  # your IP address
         deny all;
         # plus the same proxy settings as your main location block, e.g.
         proxy_pass http://unix:/home/django/ssm-gunicorn.socket;
     }
+    ```
+
+  If you are behind Cloudflare's proxy (highly recommended), NGINX sees Cloudflare's addresses rather than yours, so also tell it to trust Cloudflare's published ranges and read your real address from the `CF-Connecting-IP` header. This may be accomplished by running the following bash command:
+
+    ```bash
+    { for ip in $(curl -s https://www.cloudflare.com/ips-v4) $(curl -s https://www.cloudflare.com/ips-v6); do echo "set_real_ip_from $ip;"; done; echo "real_ip_header CF-Connecting-IP;"; } | sudo tee /etc/nginx/conf.d/cloudflare-realip.conf
+    sudo nginx -t && sudo systemctl reload nginx
     ```
 
 ## Features & Usage
