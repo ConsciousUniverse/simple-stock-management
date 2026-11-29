@@ -110,6 +110,26 @@ class TestTransferFlow:
         expect(pending_row).to_have_count(0)
         assert not TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
 
+    def test_shop_user_cancels_sent_request_when_allowed(
+        self, page, live_server, login, shop_user, app_config, make_item
+    ):
+        # With the setting on, the Cancel button stays usable after sending.
+        app_config.allow_shop_user_cancellations = True
+        app_config.save()
+        item = make_item(sku="SKU-1", quantity=10)
+        TransferItem.objects.create(
+            shop_user=shop_user, item=item, quantity=3, ordered=True
+        )
+        login("shop1")
+
+        pending_row = page.locator('#itemTable3 tr[data-sku="SKU-1"]')
+        expect(pending_row).to_have_attribute("data-ordered", "true")
+        expect(page.locator("#deleteButton-SKU-1")).to_be_enabled()
+        page.click("#deleteButton-SKU-1")
+
+        expect(pending_row).to_have_count(0)
+        assert not TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
+
     def test_manager_dispatches_transfer(
         self, page, live_server, login, manager, shop_user, app_config, make_item
     ):

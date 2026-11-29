@@ -131,6 +131,7 @@ class TestAppConfigEndpoint:
     def test_returns_configured_values(self, shop_client, app_config):
         app_config.records_per_page = 50
         app_config.allow_upload_deletions = True
+        app_config.allow_shop_user_cancellations = True
         app_config.save()
 
         response = shop_client.get("/api/app_config/")
@@ -139,6 +140,7 @@ class TestAppConfigEndpoint:
         assert response.json() == {
             "records_per_page": 50,
             "allow_upload_deletions": True,
+            "allow_shop_user_cancellations": True,
         }
 
     def test_returns_defaults_without_config_row(self, shop_client):
@@ -147,7 +149,21 @@ class TestAppConfigEndpoint:
         assert response.json() == {
             "records_per_page": 25,
             "allow_upload_deletions": False,
+            "allow_shop_user_cancellations": False,
         }
+
+
+class TestConfigurationOptionsPage:
+    def test_shop_user_cancellation_setting_is_on_the_page(self, client, app_config):
+        from django.contrib.auth.models import User
+
+        superuser = User.objects.create_superuser(
+            username="root", password="test-pass-123", email="root@example.com"
+        )
+        client.force_login(superuser)
+        response = client.get(f"/admin/stock_manager/admin/{app_config.pk}/change/")
+        assert response.status_code == 200
+        assert b'name="allow_shop_user_cancellations"' in response.content
 
 
 class TestDeadTokenEndpointRemoved:

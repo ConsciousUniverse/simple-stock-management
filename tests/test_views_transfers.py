@@ -623,6 +623,37 @@ class TestCompleteTransfer:
         assert item.quantity == 10
         assert not ShopItem.objects.filter(shop_user=shop_user, item=item).exists()
 
+    def test_shop_user_cannot_cancel_submitted_transfer_by_default(
+        self, shop_client, shop_user, app_config, make_item
+    ):
+        # Once sent, the manager may already be dispatching it; the page
+        # greys the button out, and the API refuses too.
+        item = make_item(quantity=10)
+        TransferItem.objects.create(
+            shop_user=shop_user, item=item, quantity=4, ordered=True
+        )
+        response = shop_client.post(
+            "/api/complete-transfer/", self.payload(cancel="true"), format="json"
+        )
+        assert response.status_code == 403
+        assert "contact the warehouse manager" in response.json()["detail"]
+        assert TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
+
+    def test_shop_user_can_cancel_submitted_transfer_when_allowed(
+        self, shop_client, shop_user, app_config, make_item
+    ):
+        app_config.allow_shop_user_cancellations = True
+        app_config.save()
+        item = make_item(quantity=10)
+        TransferItem.objects.create(
+            shop_user=shop_user, item=item, quantity=4, ordered=True
+        )
+        response = shop_client.post(
+            "/api/complete-transfer/", self.payload(cancel="true"), format="json"
+        )
+        assert response.status_code == 200
+        assert not TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
+
     def test_manager_can_cancel_submitted_transfer(
         self, manager_client, shop_user, app_config, make_item
     ):

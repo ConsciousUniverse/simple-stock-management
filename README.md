@@ -102,7 +102,8 @@ The backend is still Django Rest Framework, while the frontend is now plain old 
 - Still in the admin section, create the 'managers', 'shop_users' and 'receive_mail' user groups.
 - It's recommended to assign all 'SSM | App Configuration' permissions to the 'managers' group.
 - Assign the warehouse manager user to the 'managers' group, the shop users to the 'shop_users' group, and those managers who you wish to receive notification emails to the 'receive_mail' group.
-- Still in the admin section, head to SSM > App Configuration > Configuration Options to switch on/off uploads, upload deletions and notification emails.
+- Still in the admin section, head to SSM > App Configuration > Configuration Options to switch on/off uploads, upload deletions, notification emails and shop user cancellations.
+    - Shop users cannot cancel a transfer request once they have sent it, unless 'Allow shop user cancellations' is switched on. It is off by default, because managers may be emailed the request and dispatch it before they see a cancellation in the app. Managers can always cancel.
 - If you wish to use the notification email feature, you'd need an account with a mail provider. The installation described here uses Sparkpost, but this may be changed in the settings provided the correct version of Anymail is installed (via Pip or Pipenv).
 
 Remember not to host the app on a server containing any personal or other sensitive information. Although a security review has been carried out (see the [Security](#security) section), the app has not undergone a professional third-party audit and should not be treated as guaranteed secure.

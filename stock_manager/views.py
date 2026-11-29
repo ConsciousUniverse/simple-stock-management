@@ -8,6 +8,7 @@ from .models import Item, ShopItem, TransferItem, Admin
 from .serializers import ItemSerializer, ShopItemSerializer, TransferItemSerializer
 from .pagination import CustomPagination
 from django.contrib.auth.models import User  # For accessing the User model
+from django.core.exceptions import PermissionDenied
 from rest_framework.response import (
     Response,
 )  # For returning HTTP responses in REST framework
@@ -362,6 +363,17 @@ def transfer_to_shop(
             raise LookupError(
                 "There is nothing to cancel; this transfer has already been dispatched or cancelled."
             ) from None
+        # Once a request has been sent, the manager may be emailed and dispatch
+        # it before seeing a cancellation, so shop users may only cancel a sent
+        # request if the app configuration allows it. Managers always can.
+        if (
+            transfer.ordered
+            and not manager
+            and not Admin.is_allow_shop_user_cancellations()
+        ):
+            raise PermissionDenied(
+                "This item has already been ordered and is awaiting dispatch. Please contact the warehouse manager if you wish to cancel your order."
+            )
         transfer.delete()
     else:
         transfer_quantity = int(transfer_quantity)
@@ -525,6 +537,9 @@ def complete_transfer(request):
     except Item.DoesNotExist:
         logger.debug("Item not found: sku=%s", sku)
         return Response({"detail": "Item not found."}, status=status.HTTP_404_NOT_FOUND)
+    except PermissionDenied as e:
+        logger.debug("Transfer action refused: %s", str(e))
+        return Response({"detail": str(e)}, status=status.HTTP_403_FORBIDDEN)
     except (ValueError, LookupError) as e:
         # Intentional, user-facing business-rule messages.
         logger.debug("Transfer action rejected: %s", str(e))
@@ -548,6 +563,9 @@ def app_config(request):
     return Response({
         "records_per_page": config.records_per_page if config else 25,
         "allow_upload_deletions": config.allow_upload_deletions if config else False,
+        "allow_shop_user_cancellations": (
+            config.allow_shop_user_cancellations if config else False
+        ),
         # Add other config values here if needed
     })
 

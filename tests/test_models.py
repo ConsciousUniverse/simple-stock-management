@@ -15,6 +15,7 @@ class TestAdminModel:
         assert app_config.allow_uploads is False
         assert app_config.allow_upload_deletions is False
         assert app_config.allow_email_notifications is False
+        assert app_config.allow_shop_user_cancellations is False
         assert app_config.records_per_page == 25
 
     def test_static_accessors_reflect_saved_values(self, app_config):
@@ -22,6 +23,7 @@ class TestAdminModel:
         app_config.allow_uploads = True
         app_config.allow_upload_deletions = True
         app_config.allow_email_notifications = True
+        app_config.allow_shop_user_cancellations = True
         app_config.records_per_page = 7
         app_config.save()
 
@@ -29,6 +31,7 @@ class TestAdminModel:
         assert Admin.is_allow_updoads() is True
         assert Admin.is_allow_upload_deletions() is True
         assert Admin.is_allow_email_notifications() is True
+        assert Admin.is_allow_shop_user_cancellations() is True
         assert Admin.get_records_per_page() == 7
 
     def test_str(self, app_config):
@@ -40,6 +43,7 @@ class TestAdminModel:
         assert Admin.is_allow_updoads() is False
         assert Admin.is_allow_upload_deletions() is False
         assert Admin.is_allow_email_notifications() is False
+        assert Admin.is_allow_shop_user_cancellations() is False
         assert Admin.get_records_per_page() == 25
 
 

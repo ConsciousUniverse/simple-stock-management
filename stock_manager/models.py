@@ -13,6 +13,10 @@ class Admin(models.Model):
     allow_uploads = models.BooleanField(default=False)
     allow_upload_deletions = models.BooleanField(default=False)
     allow_email_notifications = models.BooleanField(default=False)
+    allow_shop_user_cancellations = models.BooleanField(
+        default=False,
+        help_text="Let shop users cancel transfer requests they have already sent. Managers can always cancel.",
+    )
     records_per_page = models.IntegerField(default=25, validators=[MinValueValidator(1)])
 
     class Meta:
@@ -41,6 +45,11 @@ class Admin(models.Model):
     def is_allow_email_notifications():
         config = Admin.objects.first()
         return config.allow_email_notifications if config else False
+
+    @staticmethod
+    def is_allow_shop_user_cancellations():
+        config = Admin.objects.first()
+        return config.allow_shop_user_cancellations if config else False
 
     @staticmethod
     def get_records_per_page():
