@@ -28,4 +28,4 @@ XFAIL tests/member2/test_m2_defects_desired.py::test_d6_second_dispatch_of_the_s
 XFAIL tests/member2/test_m2_defects_desired.py::test_d7_cancelling_a_missing_transfer_gives_a_specific_error - D7: cancelling nothing should say so clearly
 XFAIL tests/member2/test_m2_defects_desired.py::test_d8_requesting_an_inactive_item_is_rejected - D8: inactive items should behave as not found
 XFAIL tests/member2/test_m2_defects_desired.py::test_d9_invalid_maintenance_value_is_a_client_error - D9: a bad maintenance value should be a 400, not a crash
-243 passed, 19 xfailed, 1 warning in 8.55s
+243 passed, 19 xfailed, 1 warning in 8.26s
