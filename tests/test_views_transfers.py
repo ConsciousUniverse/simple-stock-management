@@ -102,6 +102,18 @@ class TestTransferItemEndpoint:
         )
         assert response.status_code == 404
 
+    def test_deleted_item_cannot_be_requested(
+        self, shop_client, shop_user, app_config, make_item
+    ):
+        item = make_item(quantity=10, is_active=False)
+        response = shop_client.post(
+            "/api/transfer/",
+            {"sku": "SKU-1", "transfer_quantity": "3"},
+            format="json",
+        )
+        assert response.status_code == 404
+        assert not TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
+
     def test_insufficient_stock_rejected(self, shop_client, app_config, make_item):
         make_item(quantity=2)
         response = shop_client.post(
@@ -488,6 +500,35 @@ class TestCompleteTransfer:
             "/api/complete-transfer/", self.payload(sku="NOPE"), format="json"
         )
         assert response.status_code == 404
+
+    def test_deleted_item_cannot_be_dispatched(
+        self, manager_client, shop_user, app_config, make_item
+    ):
+        # A request left over from before the item was deleted.
+        item = make_item(quantity=10, is_active=False)
+        TransferItem.objects.create(
+            shop_user=shop_user, item=item, quantity=4, ordered=True
+        )
+        response = manager_client.post(
+            "/api/complete-transfer/", self.payload(quantity=4), format="json"
+        )
+        assert response.status_code == 404
+        item.refresh_from_db()
+        assert item.quantity == 10
+        assert not ShopItem.objects.filter(shop_user=shop_user, item=item).exists()
+
+    def test_request_for_deleted_item_can_still_be_cancelled(
+        self, manager_client, shop_user, app_config, make_item
+    ):
+        item = make_item(quantity=10, is_active=False)
+        TransferItem.objects.create(
+            shop_user=shop_user, item=item, quantity=4, ordered=True
+        )
+        response = manager_client.post(
+            "/api/complete-transfer/", self.payload(cancel="true"), format="json"
+        )
+        assert response.status_code == 200
+        assert not TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
 
     def test_shop_user_can_cancel_own_pending_transfer(
         self, shop_client, shop_user, app_config, make_item

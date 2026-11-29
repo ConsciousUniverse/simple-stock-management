@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from stock_manager.models import Item
+from stock_manager.models import Item, TransferItem
 
 pytestmark = pytest.mark.django_db
 
@@ -185,6 +185,24 @@ class TestItemDestroy:
         # Soft delete: row remains but is deactivated.
         item = Item.objects.get(sku="DEL")
         assert item.is_active is False
+
+    def test_deleting_item_removes_its_pending_transfers(
+        self, manager_client, shop_user, other_shop_user, make_item
+    ):
+        # A deleted item can no longer be dispatched, so requests for it go too.
+        item = make_item(sku="DEL")
+        kept = make_item(sku="KEEP")
+        TransferItem.objects.create(
+            shop_user=shop_user, item=item, quantity=2, ordered=True
+        )
+        TransferItem.objects.create(shop_user=other_shop_user, item=item, quantity=1)
+        TransferItem.objects.create(
+            shop_user=shop_user, item=kept, quantity=3, ordered=True
+        )
+        response = manager_client.delete("/api/items/DEL/")
+        assert response.status_code == 204
+        assert not TransferItem.objects.filter(item=item).exists()
+        assert TransferItem.objects.filter(item=kept).count() == 1
 
     def test_unknown_sku_returns_404(self, manager_client):
         assert manager_client.delete("/api/items/NOPE/").status_code == 404

@@ -117,8 +117,12 @@ class ItemViewSet(viewsets.ModelViewSet):
         sku = kwargs.get("sku")
         try:
             item = Item.objects.get(sku=sku)
-            item.is_active = False
-            item.save()
+            with transaction.atomic():
+                item.is_active = False
+                item.save()
+                # A deleted item can no longer be dispatched, so its pending
+                # transfer requests go with it.
+                TransferItem.objects.filter(item=item).delete()
             return Response(status=status.HTTP_204_NO_CONTENT)
         except Item.DoesNotExist:
             return Response({"error": "Item not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -294,7 +298,8 @@ def transfer_item(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
     try:
-        item = Item.objects.get(sku=sku)
+        # A deleted item cannot be requested.
+        item = Item.objects.get(sku=sku, is_active=True)
         transfer_to_shop(item, request.user, transfer_quantity)
     except Item.DoesNotExist:
         logger.debug("Item not found: sku=%s", sku)
@@ -479,7 +484,12 @@ def complete_transfer(request):
                 status=status.HTTP_400_BAD_REQUEST,
             )
     try:
-        item = Item.objects.get(sku=sku)
+        # A deleted item cannot be dispatched, but a request left over for one
+        # can still be cancelled.
+        if cancel:
+            item = Item.objects.get(sku=sku)
+        else:
+            item = Item.objects.get(sku=sku, is_active=True)
         transfer_to_shop(
             manager=is_manager,
             item=item,
