@@ -64,6 +64,36 @@ class TestEditLockEndpoints:
         assert response.json() == {"edit_lock": False}
         assert Admin.is_edit_locked() is False
 
+    @pytest.mark.parametrize("value", ["abc", None, [], {}, 1, "yes", ""])
+    def test_set_rejects_values_other_than_true_or_false(
+        self, manager_client, app_config, value
+    ):
+        # These used to crash the endpoint with a 500.
+        app_config.edit_lock = True
+        app_config.save()
+        response = manager_client.post(
+            "/api/set_edit_lock_status/", {"edit_lock_status": value}, format="json"
+        )
+        assert response.status_code == 400
+        assert "true or false" in response.json()["detail"]
+        assert Admin.is_edit_locked() is True
+
+    @pytest.mark.parametrize(
+        "value, expected",
+        [("true", True), ("True", True), ("false", False), ("FALSE", False)],
+    )
+    def test_set_accepts_true_or_false_as_strings(
+        self, manager_client, app_config, value, expected
+    ):
+        app_config.edit_lock = not expected
+        app_config.save()
+        response = manager_client.post(
+            "/api/set_edit_lock_status/", {"edit_lock_status": value}, format="json"
+        )
+        assert response.status_code == 200
+        assert response.json() == {"edit_lock": expected}
+        assert Admin.is_edit_locked() is expected
+
     def test_set_creates_config_row_when_missing(self, manager_client, db):
         assert Admin.objects.count() == 0
         manager_client.post(

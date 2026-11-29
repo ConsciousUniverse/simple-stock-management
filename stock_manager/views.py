@@ -224,6 +224,17 @@ def set_edit_lock_status(request):
         )
 
     edit_lock_status = request.data.get("edit_lock_status", False)
+    # Accept a JSON boolean, or "true" / "false" sent as a string in any case.
+    if isinstance(edit_lock_status, str) and edit_lock_status.lower() in (
+        "true",
+        "false",
+    ):
+        edit_lock_status = edit_lock_status.lower() == "true"
+    if not isinstance(edit_lock_status, bool):
+        return Response(
+            {"detail": "Maintenance mode must be set to true or false."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     admin, created = Admin.objects.get_or_create(id=1)
     admin.edit_lock = edit_lock_status
     admin.save()
