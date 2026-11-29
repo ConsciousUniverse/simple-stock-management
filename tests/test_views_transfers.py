@@ -359,6 +359,27 @@ class TestCompleteTransfer:
             shop_user=shop_user, item=item, ordered=False
         ).exists()
 
+    @pytest.mark.parametrize("recipient", ["manager", "plain_user"])
+    def test_dispatch_to_non_shop_user_rejected(
+        self, request, manager_client, app_config, make_item, recipient
+    ):
+        # Only shop users hold shop stock, even if a request exists for
+        # someone else (e.g. a user since moved out of the shop_users group).
+        user = request.getfixturevalue(recipient)
+        item = make_item(quantity=10)
+        TransferItem.objects.create(shop_user=user, item=item, quantity=4, ordered=True)
+        response = manager_client.post(
+            "/api/complete-transfer/",
+            self.payload(quantity=4, shop_user_id=user.username),
+            format="json",
+        )
+        assert response.status_code == 400
+        assert "only be dispatched to shop users" in response.json()["detail"]
+        item.refresh_from_db()
+        assert item.quantity == 10
+        assert not ShopItem.objects.filter(shop_user=user, item=item).exists()
+        assert TransferItem.objects.filter(shop_user=user, item=item).exists()
+
     def test_dispatch_refused_mid_transaction_keeps_the_request(
         self, shop_user, app_config, make_item
     ):

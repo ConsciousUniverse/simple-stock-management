@@ -350,6 +350,8 @@ def transfer_to_shop(
             # dispatches cannot oversell (guards against a check-then-update
             # race).
             shop_user = User.objects.get(id=shop_user)
+            if not shop_user.groups.filter(name="shop_users").exists():
+                raise ValueError("Stock can only be dispatched to shop users.")
             with transaction.atomic():
                 claimed, _ = TransferItem.objects.filter(
                     item=item, shop_user=shop_user, ordered=True
