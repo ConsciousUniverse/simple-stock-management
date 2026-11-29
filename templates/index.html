@@ -677,6 +677,10 @@
                 map.get(shop_user).set(sku, qty);
             };
 
+            // True if a quantity is made only of the digits 0-9, the only form
+            // the API accepts as a string.
+            const isWholeNumber = (value) => /^[0-9]+$/.test(String(value));
+
             // Get nested cache map values for transfer quantities.
             const getXferVals = (shop_user, sku) => {
                 return window.cache.xfer_qnt.get(shop_user)?.get(sku);
@@ -938,6 +942,11 @@
             // Complete or cancel a transfer using AJAX POST.
             const completeTransfer = (sku, shop_user_id, cancel) => {
                 const quantity = getXferVals(shop_user_id, sku);
+                // A dispatch must carry a whole number above zero.
+                if (cancel !== 'true' && !(isWholeNumber(quantity) && parseInt(quantity, 10) > 0)) {
+                    alert('Please enter a whole number greater than zero.');
+                    return;
+                }
                 $.ajax({
                     url: '/api/complete-transfer/',
                     type: "POST",
@@ -1120,8 +1129,12 @@
                 var fieldName = $(this).data("field");
                 var newValue = $(this).val();
                 if (fieldName == 'xfer_qnt') {
-                    if (Number.isInteger(parseInt(newValue), 10)) {
-                        newValue > 0 ? transferItem(sku, newValue) : console.log('Enter more than 0!');
+                    // Only send whole numbers. A number field reads as empty
+                    // when it holds text it cannot parse, hence badInput.
+                    if (this.validity.badInput || (newValue !== '' && !isWholeNumber(newValue))) {
+                        alert('Please enter a whole number greater than zero.');
+                    } else if (newValue !== '') {
+                        parseInt(newValue, 10) > 0 ? transferItem(sku, newValue) : console.log('Enter more than 0!');
                     }
                 }
                 else {

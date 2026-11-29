@@ -135,6 +135,83 @@ class TestTransferFlow:
         assert not TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
 
 
+class TestQuantityValidation:
+    """The page only sends whole numbers above zero as transfer quantities."""
+
+    @staticmethod
+    def record_posts(page, path):
+        sent = []
+        page.on(
+            "request",
+            lambda request: sent.append(request.url)
+            if request.method == "POST" and request.url.endswith(path)
+            else None,
+        )
+        return sent
+
+    @pytest.mark.parametrize("bad_value", ["2.5", "-2", "1e1"])
+    def test_shop_user_cannot_request_a_non_whole_number(
+        self, page, live_server, login, shop_user, app_config, make_item, bad_value
+    ):
+        item = make_item(sku="SKU-1", quantity=10)
+        login("shop1")
+        sent = self.record_posts(page, "/api/transfer/")
+        page.on("dialog", lambda dialog: dialog.accept())
+
+        qty_field = page.locator('#itemTable1 input.xferQntField[data-sku="SKU-1"]')
+        qty_field.fill(bad_value)
+        with page.expect_event("dialog", timeout=5000) as dialog_info:
+            qty_field.blur()
+
+        assert "whole number" in dialog_info.value.message
+        assert sent == []
+        assert not TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
+
+    def test_shop_user_cannot_request_typed_text(
+        self, page, live_server, login, shop_user, app_config, make_item
+    ):
+        # A number field reads as empty when it holds text it cannot parse,
+        # such as "5e", so this must not be mistaken for a cleared field.
+        item = make_item(sku="SKU-1", quantity=10)
+        login("shop1")
+        sent = self.record_posts(page, "/api/transfer/")
+        page.on("dialog", lambda dialog: dialog.accept())
+
+        qty_field = page.locator('#itemTable1 input.xferQntField[data-sku="SKU-1"]')
+        qty_field.press_sequentially("5e")
+        assert qty_field.evaluate("field => field.validity.badInput") is True
+        with page.expect_event("dialog", timeout=5000) as dialog_info:
+            qty_field.blur()
+
+        assert "whole number" in dialog_info.value.message
+        assert sent == []
+        assert not TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
+
+    def test_manager_cannot_dispatch_a_non_whole_number(
+        self, page, live_server, login, manager, shop_user, app_config, make_item
+    ):
+        item = make_item(sku="SKU-1", quantity=10)
+        TransferItem.objects.create(
+            shop_user=shop_user, item=item, quantity=4, ordered=True
+        )
+        login("manager")
+        sent = self.record_posts(page, "/api/complete-transfer/")
+        page.on("dialog", lambda dialog: dialog.accept())
+
+        qty_field = page.locator("#quantity3-SKU-1")
+        expect(qty_field).to_have_value("4")
+        qty_field.fill("2.5")
+        qty_field.blur()
+        with page.expect_event("dialog", timeout=5000) as dialog_info:
+            page.click("#dispatchButton-SKU-1")
+
+        assert "whole number" in dialog_info.value.message
+        assert sent == []
+        item.refresh_from_db()
+        assert item.quantity == 10
+        assert TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
+
+
 class TestMaintenanceMode:
     def test_manager_enables_maintenance_mode(
         self, page, live_server, login, manager, app_config, make_item
