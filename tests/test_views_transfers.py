@@ -68,6 +68,49 @@ class TestTransferItemEndpoint:
         assert response.status_code == 400
         assert "greater than zero" in response.json()["detail"]
 
+    @pytest.mark.parametrize(
+        "bad_quantity",
+        ["+5", " 5 ", "5 ", "1_0", "5\n", "\u0665", "5.0", 5.0, True, "1e1", "9" * 5000],
+        ids=[
+            "plus-sign",
+            "spaces",
+            "trailing-space",
+            "underscore",
+            "newline",
+            "non-ascii-digit",
+            "decimal-string",
+            "json-float",
+            "json-true",
+            "exponent",
+            "too-many-digits",
+        ],
+    )
+    def test_quantity_with_anything_but_digits_rejected(
+        self, shop_client, shop_user, app_config, make_item, bad_quantity
+    ):
+        # Some of these used to be read as whole numbers ("+5" as 5, "1_0" as 10).
+        make_item(quantity=10)
+        response = shop_client.post(
+            "/api/transfer/",
+            {"sku": "SKU-1", "transfer_quantity": bad_quantity},
+            format="json",
+        )
+        assert response.status_code == 400
+        assert "must be an integer" in response.json()["detail"]
+        assert not TransferItem.objects.filter(shop_user=shop_user).exists()
+
+    def test_quantity_with_leading_zeros_accepted(
+        self, shop_client, shop_user, app_config, make_item
+    ):
+        item = make_item(quantity=10)
+        response = shop_client.post(
+            "/api/transfer/",
+            {"sku": "SKU-1", "transfer_quantity": "005"},
+            format="json",
+        )
+        assert response.status_code == 200
+        assert TransferItem.objects.get(shop_user=shop_user, item=item).quantity == 5
+
     def test_quantity_accepted_as_json_number(
         self, shop_client, shop_user, app_config, make_item
     ):
@@ -463,6 +506,39 @@ class TestCompleteTransfer:
         assert "integer" in response.json()["detail"].lower()
         item.refresh_from_db()
         assert item.quantity == 10
+
+    @pytest.mark.parametrize(
+        "bad_quantity",
+        ["+4", " 4 ", "4_0", "4\n", "\u0664", "4.0", 4.0, True],
+        ids=[
+            "plus-sign",
+            "spaces",
+            "underscore",
+            "newline",
+            "non-ascii-digit",
+            "decimal-string",
+            "json-float",
+            "json-true",
+        ],
+    )
+    def test_dispatch_quantity_with_anything_but_digits_rejected(
+        self, manager_client, shop_user, app_config, make_item, bad_quantity
+    ):
+        # "4_0" used to dispatch 40 units.
+        item = make_item(quantity=50)
+        TransferItem.objects.create(
+            shop_user=shop_user, item=item, quantity=4, ordered=True
+        )
+        response = manager_client.post(
+            "/api/complete-transfer/",
+            self.payload(quantity=bad_quantity),
+            format="json",
+        )
+        assert response.status_code == 400
+        assert "positive integer" in response.json()["detail"]
+        item.refresh_from_db()
+        assert item.quantity == 50
+        assert TransferItem.objects.filter(shop_user=shop_user, item=item).exists()
 
     def test_dispatch_accumulates_existing_shop_stock(
         self, manager_client, shop_user, app_config, make_item

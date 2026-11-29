@@ -1,4 +1,5 @@
 import logging
+import re
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from rest_framework import viewsets
@@ -276,6 +277,25 @@ def get_user(request):
     )
 
 
+def parse_quantity(value):
+    """
+    Read a quantity sent as a JSON whole number, or as a string made only of
+    the digits 0-9 (an optional leading minus sign is read too, so callers can
+    reject it as not above zero). Anything else, such as "+5", " 5 ", "1_0",
+    "5.0" or true, gives None.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and re.fullmatch(r"-?[0-9]+", value):
+        try:
+            return int(value)
+        except ValueError:  # more digits than Python will convert
+            return None
+    return None
+
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def transfer_item(request):
@@ -293,10 +313,9 @@ def transfer_item(request):
             {"detail": "Permission denied."}, status=status.HTTP_403_FORBIDDEN
         )
     sku = request.data.get("sku")
-    # Accept the quantity as either a string or a JSON number.
-    try:
-        transfer_quantity = int(str(request.data.get("transfer_quantity")))
-    except (TypeError, ValueError):
+    # Accept the quantity as either a JSON number or a string of digits.
+    transfer_quantity = parse_quantity(request.data.get("transfer_quantity"))
+    if transfer_quantity is None:
         logger.debug("Invalid transfer quantity: not an integer.")
         return Response(
             {"detail": "Transfer quantity must be an integer."},
@@ -482,14 +501,8 @@ def complete_transfer(request):
     if not cancel:
         # Dispatch requires a valid positive quantity; a negative value would
         # otherwise inflate warehouse stock.
-        try:
-            quantity = int(str(quantity))
-        except (TypeError, ValueError):
-            return Response(
-                {"detail": "Quantity must be a positive integer."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        if quantity <= 0:
+        quantity = parse_quantity(quantity)
+        if quantity is None or quantity <= 0:
             return Response(
                 {"detail": "Quantity must be a positive integer."},
                 status=status.HTTP_400_BAD_REQUEST,
