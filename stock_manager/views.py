@@ -25,6 +25,20 @@ from natsort import natsorted
 logger = logging.getLogger(__name__)
 
 
+def allowed_ordering(request, allowed):
+    """
+    Return the requested sort order if it names one of the allowed columns,
+    with an optional leading minus for descending; otherwise None, so the list
+    keeps its default order. Sorting by any other field, such as one reached
+    through another table, would let a user work out data from records they
+    cannot see, and an unknown field would cause a server error.
+    """
+    ordering = request.query_params.get("ordering")
+    if ordering and ordering.removeprefix("-") in allowed:
+        return ordering
+    return None
+
+
 # API View
 class ItemViewSet(viewsets.ModelViewSet):
     queryset = Item.objects.filter(is_active=True)
@@ -32,6 +46,8 @@ class ItemViewSet(viewsets.ModelViewSet):
     lookup_field = "sku"
     permission_classes = [IsAuthenticated]
     pagination_class = CustomPagination
+    # The columns the page sorts by; any other ordering value is ignored.
+    ordering_fields = ("sku", "description", "retail_price", "quantity")
 
     def get_queryset(self):
         queryset = Item.objects.filter(is_active=True)
@@ -40,7 +56,7 @@ class ItemViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(
                 Q(description__icontains=search_query) | Q(sku__icontains=search_query)
             )  # 🔍 Search filter
-        ordering = self.request.query_params.get("ordering", None)
+        ordering = allowed_ordering(self.request, self.ordering_fields)
         if ordering:
             if ordering.lstrip('-') == "sku":
                 items = list(queryset)
@@ -138,6 +154,14 @@ class ShopItemViewSet(viewsets.ReadOnlyModelViewSet):
     lookup_field = "item__sku"
     permission_classes = [IsAuthenticated]
     pagination_class = CustomPagination
+    # The columns the page sorts by; any other ordering value is ignored.
+    ordering_fields = (
+        "sku",
+        "item__sku",
+        "item__description",
+        "item__retail_price",
+        "quantity",
+    )
 
     def get_queryset(self):
         queryset = ShopItem.objects.filter(shop_user=self.request.user).exclude(item=None)
@@ -147,7 +171,7 @@ class ShopItemViewSet(viewsets.ReadOnlyModelViewSet):
                 Q(item__description__icontains=search_query)
                 | Q(item__sku__icontains=search_query)
             )  # 🔍 Search filter
-        ordering = self.request.query_params.get("ordering", None)
+        ordering = allowed_ordering(self.request, self.ordering_fields)
         if ordering:
             if ordering.lstrip('-') == "sku":
                 items = list(queryset)
@@ -180,6 +204,14 @@ class TransferItemViewSet(viewsets.ReadOnlyModelViewSet):
     lookup_field = "item__sku"
     permission_classes = [IsAuthenticated]
     pagination_class = CustomPagination
+    # The columns the page sorts by; any other ordering value is ignored.
+    ordering_fields = (
+        "sku",
+        "shop_user__username",
+        "item__sku",
+        "item__description",
+        "quantity",
+    )
 
     def get_queryset(self):
         user = self.request.user
@@ -193,7 +225,7 @@ class TransferItemViewSet(viewsets.ReadOnlyModelViewSet):
                 Q(item__description__icontains=search_query)
                 | Q(item__sku__icontains=search_query)
             )  # 🔍 Search filter
-        ordering = self.request.query_params.get("ordering", None)
+        ordering = allowed_ordering(self.request, self.ordering_fields)
         if ordering:
             if ordering.lstrip('-') == "sku":
                 items = list(queryset)

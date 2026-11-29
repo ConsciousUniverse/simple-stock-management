@@ -354,3 +354,119 @@ class TestErrorMessagesDoNotLeakInternals:
         )
         assert response.status_code == 400
         assert self.SECRET not in response.json()["detail"]
+
+
+class TestListSortingLimitedToPageColumns:
+    """
+    The lists can only be sorted by the columns the page offers. Sorting by any
+    other field, such as one reached through another table, let a shop user
+    work out which items other shops had requested and roughly how much stock
+    they held, and an unknown field caused a server error. Any other value is
+    ignored, so the list keeps its default order.
+    """
+
+    @staticmethod
+    def skus(response):
+        assert response.status_code == 200
+        return [
+            row["sku"] if "sku" in row else row["item"]["sku"]
+            for row in response.json()["results"]
+        ]
+
+    @pytest.mark.parametrize(
+        "ordering",
+        [
+            "-transferitem__quantity",
+            "-shopitem__quantity",
+            "transferitem__shop_user__password",
+            "no_such_field",
+        ],
+    )
+    def test_items_ignore_other_sort_fields(
+        self, shop_client, other_shop_user, make_item, ordering
+    ):
+        a = make_item(sku="A")
+        b = make_item(sku="B")
+        make_item(sku="C")
+        TransferItem.objects.create(shop_user=other_shop_user, item=b, quantity=7)
+        ShopItem.objects.create(shop_user=other_shop_user, item=a, quantity=20)
+
+        default = self.skus(shop_client.get("/api/items/"))
+        sorted_ = self.skus(shop_client.get(f"/api/items/?ordering={ordering}"))
+        assert sorted_ == default
+
+    @pytest.mark.parametrize(
+        "ordering",
+        ["-item__transferitem__quantity", "-item__shopitem__quantity", "no_such_field"],
+    )
+    def test_shop_items_ignore_other_sort_fields(
+        self, shop_client, shop_user, other_shop_user, make_item, ordering
+    ):
+        a = make_item(sku="A")
+        b = make_item(sku="B")
+        ShopItem.objects.create(shop_user=shop_user, item=b, quantity=1)
+        ShopItem.objects.create(shop_user=shop_user, item=a, quantity=1)
+        TransferItem.objects.create(shop_user=other_shop_user, item=b, quantity=5)
+        ShopItem.objects.create(shop_user=other_shop_user, item=b, quantity=9)
+
+        default = self.skus(shop_client.get("/api/shop_items/"))
+        sorted_ = self.skus(shop_client.get(f"/api/shop_items/?ordering={ordering}"))
+        assert sorted_ == default
+
+    @pytest.mark.parametrize(
+        "ordering",
+        ["-item__transferitem__quantity", "-item__shopitem__quantity", "no_such_field"],
+    )
+    def test_transfer_items_ignore_other_sort_fields(
+        self, shop_client, shop_user, other_shop_user, make_item, ordering
+    ):
+        a = make_item(sku="A")
+        b = make_item(sku="B")
+        TransferItem.objects.create(shop_user=shop_user, item=b, quantity=1)
+        TransferItem.objects.create(shop_user=shop_user, item=a, quantity=1)
+        TransferItem.objects.create(shop_user=other_shop_user, item=b, quantity=5)
+        ShopItem.objects.create(shop_user=other_shop_user, item=b, quantity=9)
+
+        default = self.skus(shop_client.get("/api/transfer_items/"))
+        sorted_ = self.skus(
+            shop_client.get(f"/api/transfer_items/?ordering={ordering}")
+        )
+        assert sorted_ == default
+
+    @pytest.mark.parametrize(
+        "url, column",
+        [
+            ("/api/items/", "sku"),
+            ("/api/items/", "description"),
+            ("/api/items/", "retail_price"),
+            ("/api/items/", "quantity"),
+            ("/api/shop_items/", "sku"),
+            ("/api/shop_items/", "item__sku"),
+            ("/api/shop_items/", "item__description"),
+            ("/api/shop_items/", "item__retail_price"),
+            ("/api/shop_items/", "quantity"),
+            ("/api/transfer_items/", "sku"),
+            ("/api/transfer_items/", "shop_user__username"),
+            ("/api/transfer_items/", "item__sku"),
+            ("/api/transfer_items/", "item__description"),
+            ("/api/transfer_items/", "quantity"),
+        ],
+    )
+    def test_page_columns_still_sort_both_ways(
+        self, shop_client, manager_client, shop_user, other_shop_user, make_item,
+        url, column,
+    ):
+        # A sorts before B on every column the page offers.
+        a = make_item(sku="A", description="apple", retail_price="1.00", quantity=1)
+        b = make_item(sku="B", description="banana", retail_price="2.00", quantity=2)
+        ShopItem.objects.create(shop_user=shop_user, item=a, quantity=1)
+        ShopItem.objects.create(shop_user=shop_user, item=b, quantity=2)
+        TransferItem.objects.create(shop_user=shop_user, item=a, quantity=1, ordered=True)
+        TransferItem.objects.create(
+            shop_user=other_shop_user, item=b, quantity=2, ordered=True
+        )
+        # Shop stock is per shop; the manager sees every shop's sent requests.
+        client = shop_client if url == "/api/shop_items/" else manager_client
+
+        assert self.skus(client.get(f"{url}?ordering={column}")) == ["A", "B"]
+        assert self.skus(client.get(f"{url}?ordering=-{column}")) == ["B", "A"]
