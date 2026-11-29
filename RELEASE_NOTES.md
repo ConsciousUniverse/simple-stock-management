@@ -1,5 +1,35 @@
 # Release Notes
 
+## v5.4.0-beta (2026-11-29)
+
+This release tightens the transfer rules, adds a setting for shop user cancellations, and fixes two low-risk issues found in a further security review. It changes the database and renames one dependency, so read the upgrade notes before deploying.
+
+### Security
+
+- **List sorting limited to the page's columns.** The warehouse, shop and transfer lists accepted any database field as a sort order, including fields reached through other tables, which let a shop user work out which items other shops had requested and roughly how much stock they held (password hashes could be sorted on, but not read). An unknown field also caused a server error. The lists now accept only the columns the page sorts by, and ignore anything else.
+- **Deprecated `dotenv` package replaced.** The Pipfile named `dotenv`, a deprecated package from a different publisher that contains no code and only pulls in `python-dotenv`, so every install trusted an extra PyPI account for no benefit. The Pipfile now names `python-dotenv` directly.
+
+### Fixed
+
+- **Dispatch needs a sent transfer request.** A manager could dispatch stock when no transfer request existed, dispatch a request the shop user had not yet sent, or dispatch the same request twice from a page that had not been refreshed, moving the stock twice. Dispatch now uses up the sent request in the same database transaction as the stock move, and is refused when there is no sent request to use.
+- **Stock can only be dispatched to shop users.** Dispatching to a user outside the 'shop_users' group is now refused.
+- **Cancelling a request that has gone.** Cancelling a request that had already been dispatched or cancelled returned a generic error, and logged it as unexpected; it now says there is nothing to cancel.
+- **Deleted items.** A deleted item could still be requested and dispatched; both are now refused. Deleting an item also removes its pending transfer requests, and a request left over for a deleted item can still be cancelled.
+- **Maintenance mode values.** Switching maintenance mode with a value the database could not read as true or false, such as `"abc"`, `null` or the lowercase string `"true"`, caused a server error. The API now accepts only true or false, sent as JSON booleans or as strings in any case, and answers anything else with a clear error; that includes `1`, `0`, `"t"` and `"f"`, which were previously read as true or false. The page sends JSON booleans, so it is unaffected.
+- **Transfer quantities.** The API accepted quantities such as `" 5 "`, `"+5"`, `"1_0"` or digits from other writing systems; it now accepts only whole numbers written with the digits 0 to 9, and the page refuses anything else before sending it.
+- **Shop user cancellations enforced by the API.** The page greys out a shop user's Cancel button once a request has been sent, but the API still accepted the cancel. The API now refuses it too, unless the new 'Allow shop user cancellations' setting is switched on. Managers can always cancel.
+- **One transfer request per shop user and item.** Two simultaneous first requests from a shop user for the same item could create two requests; the database now allows only one, and the second request amends the first.
+
+### Added
+
+- **'Allow shop user cancellations' setting**, under SSM > App Configuration > Configuration Options. It is off by default, because managers may be emailed a request and dispatch it before they see a cancellation in the app.
+
+### Upgrade notes for deployers
+
+- **Database migrations needed.** This release adds a column for the new setting to the app configuration table, and allows only one transfer request per shop user and item. Back up the database, then run `python manage.py makemigrations stock_manager` and `python manage.py migrate`. If the database already holds two transfer requests for the same shop user and item, `migrate` stops without changing anything; delete one of them and run it again.
+- **Dependency renamed.** `python-dotenv` replaces `dotenv` in the Pipfile. It was already installed, as the only thing `dotenv` pulled in, so nothing changes when the app runs; `pipenv run pip uninstall dotenv` removes the old package from an existing install.
+- **Shop users can no longer cancel a sent request through the API.** Switch on 'Allow shop user cancellations' to allow it, as before.
+
 ## v5.3.1-beta (2026-11-29)
 
 This release fixes one bug in the transfer API. It adds no dependencies and changes no settings or database tables.
