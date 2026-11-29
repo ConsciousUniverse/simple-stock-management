@@ -125,6 +125,19 @@ class TestTransferItemModel:
         assert transfer.created_at is not None
         assert str(transfer) == "shop1 - SKU-7"
 
+    def test_one_request_per_shop_user_and_item(
+        self, shop_user, other_shop_user, make_item
+    ):
+        item = make_item(sku="A")
+        TransferItem.objects.create(shop_user=shop_user, item=item, quantity=1)
+        # Another shop user, or another item, is fine.
+        TransferItem.objects.create(shop_user=other_shop_user, item=item, quantity=1)
+        TransferItem.objects.create(
+            shop_user=shop_user, item=make_item(sku="B"), quantity=1
+        )
+        with pytest.raises(IntegrityError):
+            TransferItem.objects.create(shop_user=shop_user, item=item, quantity=2)
+
     def test_cascade_deleted_with_item(self, shop_user, make_item):
         item = make_item()
         TransferItem.objects.create(shop_user=shop_user, item=item, quantity=1)

@@ -1,6 +1,7 @@
 import logging
 
 import pytest
+from django.db.models import QuerySet
 
 from stock_manager.models import Item, ShopItem, TransferItem
 from stock_manager.views import transfer_to_shop
@@ -197,6 +198,35 @@ class TestTransferItemEndpoint:
         transfers = TransferItem.objects.filter(shop_user=shop_user, item=item)
         assert transfers.count() == 1
         assert transfers.get().quantity == 5
+
+    def test_simultaneous_first_requests_leave_one_row(
+        self, shop_client, shop_user, app_config, make_item, monkeypatch
+    ):
+        # Two requests for a new item at once both look for a row, find none,
+        # and both insert one. The database now refuses the second insert, and
+        # that request amends the first request's row instead.
+        item = make_item(quantity=10)
+        TransferItem.objects.create(shop_user=shop_user, item=item, quantity=2)
+        real_get = QuerySet.get
+        missed = []
+
+        def get_that_misses_the_other_row_once(queryset, *args, **kwargs):
+            if queryset.model is TransferItem and not missed:
+                missed.append(True)
+                raise TransferItem.DoesNotExist
+            return real_get(queryset, *args, **kwargs)
+
+        monkeypatch.setattr(QuerySet, "get", get_that_misses_the_other_row_once)
+        response = shop_client.post(
+            "/api/transfer/",
+            {"sku": "SKU-1", "transfer_quantity": "5"},
+            format="json",
+        )
+        assert missed
+        assert response.status_code == 200
+        rows = TransferItem.objects.filter(shop_user=shop_user, item=item)
+        assert rows.count() == 1
+        assert rows.get().quantity == 5
 
     def test_already_ordered_item_cannot_be_amended(
         self, shop_client, shop_user, app_config, make_item

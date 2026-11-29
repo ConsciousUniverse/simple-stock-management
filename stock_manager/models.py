@@ -128,5 +128,16 @@ class TransferItem(models.Model):
     last_updated = models.DateTimeField(auto_now=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            # One transfer request per shop user and item: a repeat request
+            # amends the existing one, and two simultaneous first requests
+            # cannot both insert a row.
+            models.UniqueConstraint(
+                fields=["shop_user", "item"],
+                name="transferitem_unique_shop_user_item",
+            )
+        ]
+
     def __str__(self):
         return f"{self.shop_user.username} - {self.item.sku}"
