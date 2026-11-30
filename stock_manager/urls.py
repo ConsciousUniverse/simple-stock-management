@@ -1,5 +1,5 @@
 from django.urls import path, include
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 from .views import (
     ItemViewSet,
     ShopItemViewSet,
@@ -18,9 +18,9 @@ from .views import (
 from django.conf.urls.static import static
 from django.conf import settings
 
-from rest_framework import routers
-
-class PathRouter(DefaultRouter):
+# SimpleRouter rather than DefaultRouter: no index of the API at /api/ and no
+# second address with a format suffix (such as .json) for each route.
+class PathRouter(SimpleRouter):
     def get_lookup_regex(self, viewset, lookup_prefix=''):
         # Use path converter for detail routes
         lookup_field = getattr(viewset, 'lookup_field', 'pk')

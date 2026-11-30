@@ -556,3 +556,29 @@ class TestRoutesServedOnce:
         assert client.get("/").status_code == 200
         assert client.get("/api/items/").status_code == 200
         assert client.get("/api/app_config/").status_code == 200
+
+
+class TestApiRootAndFormatSuffixesRemoved:
+    """
+    Attack-surface reduction: the router added an index of the API at /api/
+    and a second address for every list and item ending in a format suffix
+    such as .json. The page uses neither, so both are gone.
+    """
+
+    def test_api_index_is_gone(self, manager_client):
+        assert manager_client.get("/api/").status_code == 404
+
+    def test_format_suffix_addresses_are_gone(self, manager_client, make_item):
+        make_item(sku="SKU-1")
+        assert manager_client.get("/api/items.json").status_code == 404
+        assert manager_client.get("/api/shop_items.json").status_code == 404
+        assert manager_client.get("/api/transfer_items.json").status_code == 404
+        # Without the suffix route, Django only adds the missing slash, which
+        # makes this the address of an item whose SKU is "SKU-1.json" (SKUs
+        # may contain dots), so it no longer returns SKU-1.
+        response = manager_client.get("/api/items/SKU-1.json", follow=True)
+        assert response.status_code in (404, 405)
+
+    def test_lists_still_work(self, manager_client):
+        for url in ("/api/items/", "/api/shop_items/", "/api/transfer_items/"):
+            assert manager_client.get(url).status_code == 200
