@@ -4,7 +4,7 @@ from django.urls import path, include
 from django.conf import settings
 from django.views.generic import RedirectView
 
-from .views import PasswordChangeWithLockoutView
+from .views import PasswordChangeWithLockoutView, admin_password_change
 
 urlpatterns = []
 
@@ -17,6 +17,12 @@ if not getattr(settings, "ALLOW_PW_CHANGE", True):
 
 urlpatterns += [
     path("", include("stock_manager.urls")),
+    # The admin section's change password page, with the same three strikes
+    # (see ssm/views.py); listed before the admin so it takes this address.
+    path(
+        "admin/password_change/",
+        admin.site.admin_view(admin_password_change, cacheable=True),
+    ),
     path("admin/", admin.site.urls),
     # Only the account pages the app uses. Django's password reset pages are
     # left out: nothing links to them, and they would let a password be reset

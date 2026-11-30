@@ -14,7 +14,7 @@ A focused AI security review (carried out over two passes) was undertaken for th
 
 A further AI security review for the v5.4.0-beta release found two low-risk issues, both now fixed: the warehouse, shop and transfer lists could be sorted by any database field, which let a shop user work out which items other shops had requested and roughly how much stock they held; and the Pipfile named a deprecated third-party `dotenv` package instead of `python-dotenv`.
 
-A further AI security review for the v5.5.0-beta release found no high or medium severity issues. Acting on its low-risk findings, the release removes every address, page and API action the app does not use (including the browsable API and Django's built-in password reset by email pages, which nothing in the app linked to), adds a three-strikes lockout to the change password page, stops notification emails being written to the log file, limits the size of spreadsheet uploads, keeps every quantity within what the database and spreadsheets store exactly, and fixes two timing problems with cancelling and sending transfer requests.
+A further AI security review for the v5.5.0-beta release found no high or medium severity issues. Acting on its low-risk findings, the release removes every address, page and API action the app does not use (including the browsable API and Django's built-in password reset by email pages, which nothing in the app linked to), adds a three-strikes lockout to the change password pages, stops notification emails being written to the log file, limits the size of spreadsheet uploads, keeps every quantity within what the database and spreadsheets store exactly, and fixes two timing problems with cancelling and sending transfer requests.
 
 This is **not** a substitute for a professional third-party audit, and the app has not undergone one. Undiscovered vulnerabilities may still exist. **Please continue to deploy conservatively**:
 
@@ -47,7 +47,7 @@ This is **not** a substitute for a professional third-party audit, and the app h
 - **Login/Logout**: Users can log in and log out of the application.
 - **User Status**: Displays the logged-in user's status.
 - **Brute Force Protection**: Manager & shop user logins protected from brute-force login attempts.
-- **Change Password**: Users can change their own password from the dashboard (switched on or off with `ALLOW_PW_CHANGE` in the .env file). A wrong current password counts as a failed login, so three in a row log the user out and lock the account, as at the login page.
+- **Change Password**: Users can change their own password from the dashboard (switched on or off with `ALLOW_PW_CHANGE` in the .env file). A wrong current password counts as a failed login, so three in a row log the user out and lock the account, as at the login page; the admin section's change password page works the same way.
 
 ### Stock Management
 

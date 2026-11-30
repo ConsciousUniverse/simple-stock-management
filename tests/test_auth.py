@@ -203,3 +203,89 @@ class TestPasswordChangeLockout:
         stored = " ".join(attempts.values_list("post_data", flat=True))
         assert "Guessed-old-pass-1" not in stored
         assert "Secret-new-pass-2" not in stored
+
+
+class TestAdminPasswordChangeLockout:
+    """
+    The admin section's own change password page has the same three strikes
+    as the app's, sharing the count with the login page, and is otherwise
+    the admin's page as before (staff only, admin look, same success page).
+    """
+
+    URL = "/admin/password_change/"
+
+    @pytest.fixture(autouse=True)
+    def axes_enabled(self, settings):
+        settings.AXES_ENABLED = True
+
+    @pytest.fixture
+    def staff(self, manager):
+        manager.is_staff = True
+        manager.save()
+        return manager
+
+    def change(self, client, old_password, url=None):
+        return client.post(
+            url or self.URL,
+            {
+                "old_password": old_password,
+                "new_password1": "Brand-new-pass-77",
+                "new_password2": "Brand-new-pass-77",
+            },
+        )
+
+    def test_third_wrong_current_password_logs_out_and_locks(self, client, staff):
+        client.force_login(staff)
+        assert self.change(client, "wrong-1").status_code == 200
+        assert self.change(client, "wrong-2").status_code == 200
+        assert self.change(client, "wrong-3").status_code == 429
+        response = client.get(self.URL)
+        assert response.status_code == 302
+        assert response.url.startswith("/admin/login/")
+        response = client.post(
+            LOGIN_URL, {"username": "manager", "password": "test-pass-123"}
+        )
+        assert response.status_code == 429
+        staff.refresh_from_db()
+        assert staff.check_password("test-pass-123")
+
+    def test_two_wrong_then_right_changes_the_password(self, client, staff):
+        client.force_login(staff)
+        self.change(client, "wrong-1")
+        self.change(client, "wrong-2")
+        response = self.change(client, "test-pass-123")
+        assert response.status_code == 302
+        assert response.url == "/admin/password_change/done/"
+        staff.refresh_from_db()
+        assert staff.check_password("Brand-new-pass-77")
+
+    def test_strikes_add_up_across_both_change_password_pages(self, client, staff):
+        client.force_login(staff)
+        self.change(client, "wrong-1", url="/accounts/password_change/")
+        self.change(client, "wrong-2", url="/accounts/password_change/")
+        assert self.change(client, "wrong-3").status_code == 429
+
+    def test_page_is_still_the_admin_page(self, client, staff):
+        client.force_login(staff)
+        response = client.get(self.URL)
+        assert response.status_code == 200
+        assert "registration/password_change_form.html" in [
+            t.name for t in response.templates
+        ]
+        assert response.context["site_header"] == "SSM Administration "
+        assert response.context["has_permission"] is True
+
+    def test_non_staff_are_still_sent_to_the_admin_login(self, client, shop_user):
+        client.force_login(shop_user)
+        response = client.get(self.URL)
+        assert response.status_code == 302
+        assert response.url == "/admin/login/?next=/admin/password_change/"
+
+    def test_csrf_token_still_required(self, staff):
+        from django.test import Client
+
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(staff)
+        assert self.change(client, "test-pass-123").status_code == 403
+        staff.refresh_from_db()
+        assert staff.check_password("test-pass-123")
