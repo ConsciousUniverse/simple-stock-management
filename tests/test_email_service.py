@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 from django.contrib.auth.models import User
 
@@ -20,6 +22,22 @@ def recipient(groups):
     )
     user.groups.add(groups["receive_mail"])
     return user
+
+
+@pytest.fixture
+def email_log(caplog):
+    """
+    Capture what the email module writes to the 'django' logger (the logger
+    whose records go to the log file). That logger does not pass records up
+    to pytest's handler, so the handler is attached to it directly.
+    """
+    logger = logging.getLogger("django")
+    old_level = logger.level
+    logger.addHandler(caplog.handler)
+    logger.setLevel(logging.DEBUG)
+    yield lambda: "\n".join(record.getMessage() for record in caplog.records)
+    logger.removeHandler(caplog.handler)
+    logger.setLevel(old_level)
 
 
 def sample_records():
@@ -97,8 +115,33 @@ class TestSend:
         assert result is True
         assert len(mailoutbox) == 0
 
+    def test_switched_off_email_is_not_written_to_the_log(
+        self, app_config, mailoutbox, email_log
+    ):
+        # The email's addresses and text must not end up in the log file;
+        # the log only says that no email was sent.
+        SendEmail().send(**self.kwargs())
+        logged = email_log()
+        for text in ("to@example.com", "from@example.com", "plain body", "html body"):
+            assert text not in logged
+        assert "switched off" in logged
+
 
 class TestCompose:
+    def test_switched_off_notification_is_not_written_to_the_log(
+        self, app_config, recipient, shop_user, mailoutbox, email_log
+    ):
+        result = SendEmail().compose(
+            records=sample_records(),
+            user=shop_user,
+            notification_type=SendEmail.EmailType.STOCK_TRANSFER,
+        )
+        assert result is True
+        assert len(mailoutbox) == 0
+        logged = email_log()
+        for text in ("warehouse@example.com", shop_user.email, "SKU-1", "Widget"):
+            assert text not in logged
+
     def test_stock_transfer_notification_sent(
         self, notifications_enabled, recipient, shop_user, mailoutbox
     ):

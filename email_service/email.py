@@ -63,11 +63,10 @@ class SendEmail:
                         # you can set any other options on msg here, then...
                         msg.send()
                     else:
+                        # Only say that nothing was sent: the email's
+                        # addresses and order lines must not go in the log.
                         logger.info(
-                            f"If in live mode, notification email would be sent to: "
-                            f'{[a for a in email_to] if email_to else "Nobody!"}'
-                            f"The plaintext email body would read: {body_plaintext}"
-                            f"The html email body would read: {body_html}"
+                            "Email notifications are switched off, so no notification email was sent."
                         )
                     return True
                 except AnymailAPIError as e:
