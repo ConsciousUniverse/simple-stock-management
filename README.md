@@ -2,7 +2,7 @@
 
 Simpler Stock Management is a web application designed to help manage warehouse and shop stock efficiently. The application provides features for searching, sorting, updating, and transferring stock items between the warehouse and shops. Data is stored in a local SQLite3 database.
 
-**Warning**: This is a beta release. Deploy to production at your own risk (see the steps in [Security](#Security), below).
+**Warning**: This is a beta release. Deploy to production at your own risk (see the steps in [Security](#Security), below). The app **MUST NOT** be run without a TLS-terminating reverse proxy, such as NGINX, in front of it.
 
 This is an entire rewrite of the earlier (pre-V5) 'Simple Stock Management' app, from scratch. Little-used functionality has been removed and the code is now simpler and [more maintainable](#what-changed). The earlier legacy version is now unmaintained, however the code may still be accessed in the [legacy_v4 branch](https://github.com/consciousuniverse/simple-stock-management/tree/legacy_v4).
 
@@ -19,7 +19,7 @@ This is **not** a substitute for a professional third-party audit, and the app h
 - Deploy on a server that has **no access** to your primary systems, or indeed any system where compromise could reveal personally identifiable information or other sensitive data (for example, a standalone VPS machine).
 - Remember to remotely back up the sqlite database.
 - Keep the Python dependencies updated to the latest versions, to ensure patching of any discovered vulnerabilities (this may be achieved through your python package manager, such as pip, uv or pipenv).
-- Run behind a TLS-terminating reverse proxy (see the installation steps below); with `DEBUG=False` the app enables secure cookies, HSTS and HTTPS redirection, and expects the proxy to set the `X-Forwarded-Proto` header.
+- **The app MUST NOT be run without a TLS-terminating reverse proxy (such as NGINX) in front of it, and gunicorn must listen only on a Unix socket or on localhost, so that every request passes through the proxy.** The app relies on the proxy for TLS: with `DEBUG=False` it sets secure cookies, HSTS and HTTPS redirection, and trusts the `X-Forwarded-Proto` header to tell it which requests arrived over HTTPS, so the proxy must set that header itself rather than pass on the client's (in NGINX, `proxy_set_header X-Forwarded-Proto $scheme;`). Protections added at the proxy, such as the admin IP restriction below, also do not apply to requests that reach gunicorn directly.
 - Limit the admin section to your own IP address at the reverse proxy, as it can change any user, password or setting. For example, with NGINX:
 
    ```nginx
@@ -111,7 +111,7 @@ The backend is still Django Rest Framework, while the frontend is now plain old 
 - Set up your forwarding (reverse proxy) web server, and configure 'systemd' to run gunicorn. As an example: by creating this file `/etc/systemd/ssm-gunicorn.service` with this content:
 
     ![Example systemd file](github_assets/image.png)
-    - Terminate TLS at the reverse proxy and ensure it sets/forwards the `X-Forwarded-Proto: https` header. With `DEBUG=False` the app enables secure cookies and HTTPS redirection and relies on this header (via `SECURE_PROXY_SSL_HEADER`) to recognise secure requests; without it you may see redirect loops or cookies that fail to set.
+    - Terminate TLS at the reverse proxy and ensure it sets the `X-Forwarded-Proto` header itself, replacing any value sent by the client (see [Security](#security)). With `DEBUG=False` the app enables secure cookies and HTTPS redirection and relies on this header (via `SECURE_PROXY_SSL_HEADER`) to recognise secure requests; without it you may see redirect loops or cookies that fail to set.
     - The app sends a Content-Security-Policy that allow-lists the jQuery and Bootstrap CDN hosts referenced by the templates. If you change those CDN URLs, update `CONTENT_SECURITY_POLICY` in `ssm/settings.py` to match.
 - Do the database migrations, i.e., from the project root run: `python manage.py makemigrations`, `python manage.py makemigrations stock_manager`,  then `python manage.py migrate`.
     - When upgrading to a release whose notes say it changes the database (v5.4.0-beta does), back up the database, then run `python manage.py makemigrations stock_manager` and `python manage.py migrate` again.
