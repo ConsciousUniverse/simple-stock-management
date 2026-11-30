@@ -389,24 +389,25 @@ def transfer_to_shop(
             "Transfers are disabled as the warehouse is being maintained. Please try again later."
         )
     if cancel:
-        try:
-            transfer = TransferItem.objects.get(item=item, shop_user=shop_user)
-        except TransferItem.DoesNotExist:
-            raise LookupError(
-                "There is nothing to cancel; this transfer has already been dispatched or cancelled."
-            ) from None
         # Once a request has been sent, the manager may be emailed and dispatch
         # it before seeing a cancellation, so shop users may only cancel a sent
-        # request if the app configuration allows it. Managers always can.
-        if (
-            transfer.ordered
-            and not manager
-            and not Admin.is_allow_shop_user_cancellations()
-        ):
-            raise PermissionDenied(
-                "This item has already been ordered and is awaiting dispatch. Please contact the warehouse manager if you wish to cancel your order."
+        # request if the app configuration allows it. Managers always can. The
+        # cancel is a single conditional delete, so a send or a dispatch that
+        # lands at the same moment is settled by the database, not by a read
+        # that may already be out of date.
+        requests = TransferItem.objects.filter(item=item, shop_user=shop_user)
+        only_unsent = not manager and not Admin.is_allow_shop_user_cancellations()
+        deleted, _ = (
+            requests.filter(ordered=False) if only_unsent else requests
+        ).delete()
+        if not deleted:
+            if only_unsent and requests.filter(ordered=True).exists():
+                raise PermissionDenied(
+                    "This item has already been ordered and is awaiting dispatch. Please contact the warehouse manager if you wish to cancel your order."
+                )
+            raise LookupError(
+                "There is nothing to cancel; this transfer has already been dispatched or cancelled."
             )
-        transfer.delete()
     else:
         transfer_quantity = int(transfer_quantity)
         if transfer_quantity <= 0:

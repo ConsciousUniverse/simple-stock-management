@@ -1,6 +1,7 @@
 import logging
 
 import pytest
+from django.db import connection
 from django.db.models import QuerySet
 
 from stock_manager.models import Item, ShopItem, TransferItem
@@ -741,6 +742,84 @@ class TestCompleteTransfer:
         assert response.status_code == 400
         assert "nothing to cancel" in response.json()["detail"]
         assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+    @staticmethod
+    def just_before_cancel_delete(action):
+        """
+        Run `action` once, immediately before the next DELETE on the transfer
+        requests table, as if another worker's send or dispatch landed in the
+        middle of a cancel.
+        """
+        done = []
+
+        def wrapper(execute, sql, params, many, context):
+            if (
+                not done
+                and sql.lstrip().upper().startswith("DELETE")
+                and "stock_manager_transferitem" in sql
+            ):
+                done.append(True)
+                action()
+            return execute(sql, params, many, context)
+
+        return connection.execute_wrapper(wrapper), done
+
+    def test_cancel_overtaken_by_dispatch_does_not_report_success(
+        self, shop_client, shop_user, app_config, make_item
+    ):
+        # A cancel and a dispatch of the same sent request at the same moment:
+        # the dispatch takes the request just before the cancel deletes it.
+        # The stock has moved, so the cancel must not say it cancelled it.
+        app_config.allow_shop_user_cancellations = True
+        app_config.save()
+        item = make_item(quantity=10)
+        TransferItem.objects.create(
+            shop_user=shop_user, item=item, quantity=4, ordered=True
+        )
+
+        def dispatch():
+            transfer_to_shop(
+                item=item,
+                shop_user=shop_user.id,
+                transfer_quantity=4,
+                complete=True,
+                manager=True,
+            )
+
+        overlap, done = self.just_before_cancel_delete(dispatch)
+        with overlap:
+            response = shop_client.post(
+                "/api/complete-transfer/", self.payload(cancel="true"), format="json"
+            )
+        assert done
+        assert response.status_code == 400
+        assert "nothing to cancel" in response.json()["detail"]
+        assert ShopItem.objects.get(shop_user=shop_user, item=item).quantity == 4
+
+    def test_cancel_overtaken_by_send_keeps_the_request(
+        self, shop_client, shop_user, app_config, make_item
+    ):
+        # A shop user's cancel and their own send at the same moment: the send
+        # marks the request as sent just before the cancel deletes it. Shop
+        # users may not cancel a sent request here, so it must stay.
+        item = make_item(quantity=10)
+        TransferItem.objects.create(shop_user=shop_user, item=item, quantity=4)
+
+        def send():
+            TransferItem.objects.filter(shop_user=shop_user, ordered=False).update(
+                ordered=True
+            )
+
+        overlap, done = self.just_before_cancel_delete(send)
+        with overlap:
+            response = shop_client.post(
+                "/api/complete-transfer/", self.payload(cancel="true"), format="json"
+            )
+        assert done
+        assert response.status_code == 403
+        assert TransferItem.objects.filter(
+            shop_user=shop_user, item=item, ordered=True
+        ).exists()
 
     def test_manager_can_dispatch_during_maintenance(
         self, manager_client, shop_user, app_config, make_item
