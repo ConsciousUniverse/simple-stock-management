@@ -2,7 +2,7 @@
 
 ## v5.4.0-beta (2026-11-29)
 
-This release tightens the transfer rules, adds a setting for shop user cancellations, and fixes two low-risk issues found in a further security review. It changes the database and renames one dependency, so read the upgrade notes before deploying.
+This release tightens the transfer rules, adds a setting for shop user cancellations, and fixes two low-risk issues found in a further security review. It changes the database and renames one dependency, so read the [upgrade notes](#upgrade-notes-for-deployers) before deploying.
 
 ### Security
 
