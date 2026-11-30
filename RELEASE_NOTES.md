@@ -1,8 +1,36 @@
 # Release Notes
 
+## v5.5.0-beta (2026-11-30)
+
+This release acts on a further security review: it removes every address, page and API action the app does not use, stops notification emails being written to the log file, adds a limit on the size of spreadsheet uploads, and fixes two timing problems with cancelling and sending transfer requests. It changes the database and removes several addresses, so read the [upgrade notes](#upgrade-notes-for-deployers) before deploying.
+
+### Security
+
+- **Unused addresses and pages removed.** Every route was served twice (also under `/api/api/`), and the app also answered at addresses its page never uses: the browsable API (HTML pages for every API endpoint) and its login page at `/api/auth/login/`, an index of the API at `/api/`, format suffix addresses such as `/api/items.json`, descriptions of each endpoint in answer to OPTIONS requests, single-item addresses for items, shop stock and transfer requests, PATCH on items, and Django's password reset pages. All are gone; outside the admin section, the app now answers only the 18 addresses its page uses. The password reset pages were not linked from anywhere, and let a password be reset by email even with password changes switched off.
+- **Notification emails no longer written to the log file.** With email notifications switched off, each email that would have been sent, including the managers' and the shop user's email addresses and the order lines, was written to the log file. The log now only says that no email was sent.
+
+### Fixed
+
+- **Cancelling at the same moment as a send or a dispatch.** A cancel read the transfer request, checked it, and then deleted it, so a cancel that overlapped a dispatch reported success even though the stock had moved, and a shop user's cancel that overlapped their own send could remove a request that had just been sent. The cancel is now a single conditional delete, so the database settles which one wins.
+- **Sending transfer requests.** The managers were emailed before the requests were marked as sent, so a cancel or amendment made while the email was going out went through, leaving the email out of step with the requests, and a request added during the send was marked as sent without being in the email. The requests are now marked as sent first, and the email lists exactly those.
+- **Very large quantities.** Quantities up to 9,223,372,036,854,775,807 were accepted, but spreadsheets store numbers as floating point, so values above about 9 quadrillion did not survive the app's own export and re-import; a dispatch that pushed a shop's stock past the database's limit turned it into an inexact decimal; and an upload with an oversized quantity failed with only a general error, while negative quantities were stored and fractions silently cut to whole numbers. Every quantity is now a whole number from 0 to 2,147,483,647: item edits, transfer requests and dispatches refuse anything larger, and an upload containing a quantity outside that range, a fraction, text or an empty quantity cell is refused with a message naming the row.
+- **Missing environment variables.** A missing or empty required variable in the `.env` file crashed the app at startup with an unrelated error, or, for `DJANGO_ALLOWED_HOSTS`, made every request fail with a 400. Startup now stops with a message naming the variable.
+
+### Added
+
+- **'Maximum upload size (MB)' setting**, under SSM > App Configuration > Configuration Options, 2 MB by default. Larger spreadsheets are refused before they are opened, because loading a spreadsheet takes roughly 85 times its file size in memory, which could exhaust a server with little memory.
+
+### Upgrade notes for deployers
+
+- **Database migrations needed.** This release adds a column for the new setting and a limit on item quantities. Back up the database, then run `python manage.py makemigrations stock_manager` and `python manage.py migrate` before starting the new code; until then, every request that reads the app configuration, including the stock lists, fails with a server error.
+- **Addresses removed.** Anything other than the app's own page that used the removed addresses stops working: `/api/api/...`, `/auth/user/` (now only at `/api/auth/user/`), `/api/` and the `.json` addresses, single-item reads such as `/api/items/<sku>/`, PATCH on items, OPTIONS requests, the browsable API and its login page, and the password reset pages. A user who forgets their password now has it reset by an admin in the admin section.
+- **Reverse proxy.** The README now states that the app must not be run without a TLS-terminating reverse proxy in front of it, with gunicorn listening only on a Unix socket or on localhost. Check that the proxy sets the `X-Forwarded-Proto` header itself rather than passing on the client's (in NGINX, `proxy_set_header X-Forwarded-Proto $scheme;`).
+- **Required environment variables.** `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `DB_NAME`, `AXES_FAILURE_LIMIT`, `AXES_COOLOFF_TIME`, `ALLOW_PW_CHANGE` and `LOG_FILE` must all be set and not empty; a working `.env` already sets them all.
+- **Spreadsheet quantities.** Uploads containing negative or fractional quantities, which were previously accepted, are now refused; correct the named row and upload again.
+
 ## v5.4.0-beta (2026-11-29)
 
-This release tightens the transfer rules, adds a setting for shop user cancellations, and fixes two low-risk issues found in a further security review. It changes the database and renames one dependency, so read the [upgrade notes](#upgrade-notes-for-deployers) before deploying.
+This release tightens the transfer rules, adds a setting for shop user cancellations, and fixes two low-risk issues found in a further security review. It changes the database and renames one dependency, so read the [upgrade notes](#upgrade-notes-for-deployers-1) before deploying.
 
 ### Security
 

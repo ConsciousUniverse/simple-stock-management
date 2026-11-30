@@ -14,6 +14,8 @@ A focused AI security review (carried out over two passes) was undertaken for th
 
 A further AI security review for the v5.4.0-beta release found two low-risk issues, both now fixed: the warehouse, shop and transfer lists could be sorted by any database field, which let a shop user work out which items other shops had requested and roughly how much stock they held; and the Pipfile named a deprecated third-party `dotenv` package instead of `python-dotenv`.
 
+A further AI security review for the v5.5.0-beta release found no high or medium severity issues. Acting on its low-risk findings, the release removes every address, page and API action the app does not use (including the browsable API and the password reset pages), stops notification emails being written to the log file, limits the size of spreadsheet uploads, keeps every quantity within what the database and spreadsheets store exactly, and fixes two timing problems with cancelling and sending transfer requests.
+
 This is **not** a substitute for a professional third-party audit, and the app has not undergone one. Undiscovered vulnerabilities may still exist. **Please continue to deploy conservatively**:
 
 - Deploy on a server that has **no access** to your primary systems, or indeed any system where compromise could reveal personally identifiable information or other sensitive data (for example, a standalone VPS machine).
@@ -116,7 +118,7 @@ The backend is still Django Rest Framework, while the frontend is now plain old 
     - Terminate TLS at the reverse proxy and ensure it sets the `X-Forwarded-Proto` header itself, replacing any value sent by the client (see [Security](#security)). With `DEBUG=False` the app enables secure cookies and HTTPS redirection and relies on this header (via `SECURE_PROXY_SSL_HEADER`) to recognise secure requests; without it you may see redirect loops or cookies that fail to set.
     - The app sends a Content-Security-Policy that allow-lists the jQuery and Bootstrap CDN hosts referenced by the templates. If you change those CDN URLs, update `CONTENT_SECURITY_POLICY` in `ssm/settings.py` to match.
 - Do the database migrations, i.e., from the project root run: `python manage.py makemigrations`, `python manage.py makemigrations stock_manager`,  then `python manage.py migrate`.
-    - When upgrading to a release whose notes say it changes the database (v5.4.0-beta does), back up the database, then run `python manage.py makemigrations stock_manager` and `python manage.py migrate` again.
+    - When upgrading to a release whose notes say it changes the database (v5.4.0-beta and v5.5.0-beta do), back up the database, then run `python manage.py makemigrations stock_manager` and `python manage.py migrate` again.
 - Start the 'systemd' service, and enable at boot: `systemctl start ssm-gunicorn` and `systemctl enable ssm-gunicorn`.
 - Create the superuser, i.e., from the project root run: `python manage.py createsuperuser`.
 - Login to the admin section with your superuser (e.g., <https://your-site.domain/admin>) and create your superadmin user, warehouse manager user, and shop users.
@@ -176,7 +178,7 @@ Simpler Stock Management is licensed under the GPLv3. See the [LICENSE](LICENSE)
 
 ## Current Version
 
-v5.4.0-beta
+v5.5.0-beta
 
 See the [release notes](RELEASE_NOTES.md) for what changed.
 
