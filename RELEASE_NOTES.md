@@ -2,7 +2,7 @@
 
 ## v5.5.0-beta (2026-11-30)
 
-This release acts on a further security review: it removes every address, page and API action the app does not use, adds a three-strikes lockout to the change password pages, stops notification emails being written to the log file, adds a limit on the size of spreadsheet uploads, and fixes two timing problems with cancelling and sending transfer requests. It changes the database and removes several addresses, so read the [upgrade notes](#upgrade-notes-for-deployers) before deploying.
+This release acts on a further security review: it removes every address, page and API action the app does not use, adds a three-strikes lockout to the change password pages, stops notification emails being written to the log file, adds a limit on the size of spreadsheet uploads, keeps every quantity within what the database and spreadsheets store exactly, names a missing environment variable at startup instead of crashing, and fixes two timing problems with cancelling and sending transfer requests. A further review of this release's own changes found no new issues. It changes the database and removes several addresses, so read the [upgrade notes](#upgrade-notes-for-deployers) before deploying.
 
 ### Security
 
