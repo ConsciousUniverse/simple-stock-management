@@ -489,3 +489,29 @@ class TestDependencies:
         names = {name.lower().replace("_", "-") for name in packages}
         assert "python-dotenv" in names
         assert "dotenv" not in names
+
+
+class TestBrowsableApiRemoved:
+    """
+    Attack-surface reduction: the page only ever asks the API for JSON, so the
+    browsable API (HTML pages for every endpoint) and the login page that
+    exists only for it are switched off.
+    """
+
+    BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+
+    def test_browser_gets_json_not_html(self, manager_client):
+        response = manager_client.get("/api/items/", HTTP_ACCEPT=self.BROWSER_ACCEPT)
+        assert response.status_code == 200
+        assert response["Content-Type"].startswith("application/json")
+
+    def test_browsable_format_is_gone(self, manager_client):
+        assert manager_client.get("/api/items/?format=api").status_code == 404
+
+    def test_api_login_and_logout_pages_are_gone(self, client):
+        assert client.get("/api/auth/login/").status_code == 404
+        assert client.post("/api/auth/login/", {}).status_code == 404
+        assert client.post("/api/auth/logout/").status_code == 404
+
+    def test_site_login_page_still_works(self, client):
+        assert client.get("/accounts/login/").status_code == 200

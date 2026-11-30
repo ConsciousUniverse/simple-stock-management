@@ -97,6 +97,8 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_THROTTLE_RATES": {"anon": "100/day", "user": "100/second"},
     "DEFAULT_PAGINATION_CLASS": "stock_manager.pagination.CustomPagination",
+    # The page only asks for JSON, so the browsable API's HTML pages are off.
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
 }
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/accounts/login/"
