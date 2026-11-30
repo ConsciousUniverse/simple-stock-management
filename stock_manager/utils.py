@@ -1,6 +1,7 @@
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import numbers
 import logging
+import re
 from functools import reduce
 from io import BytesIO
 from openpyxl import Workbook, load_workbook
@@ -11,7 +12,7 @@ from django.db import transaction
 from datetime import datetime
 import pytz
 
-from .models import Item, ShopItem, User, Admin
+from .models import MAX_QUANTITY, Item, ShopItem, User, Admin
 
 
 def sanitize_price(value, *, default="0.00") -> Decimal:
@@ -71,6 +72,41 @@ def escape_formula(value):
     if isinstance(value, str) and value[:1] in FORMULA_TRIGGERS:
         return "'" + value
     return value
+
+
+class ImportRowError(ValueError):
+    """A problem with one spreadsheet row, shown to the manager as it is."""
+
+
+def import_quantity(value, sheet, row):
+    """
+    Return a spreadsheet quantity as a whole number from 0 to MAX_QUANTITY,
+    or raise ImportRowError naming the sheet and row. Spreadsheets store
+    numbers as floating point, so a whole number may arrive as 5.0; digits
+    written as text are accepted too.
+    """
+    number = None
+    if isinstance(value, bool):
+        pass
+    elif isinstance(value, int):
+        number = value
+    elif isinstance(value, float) and value.is_integer():
+        number = int(value)
+    elif isinstance(value, str) and re.fullmatch(r"[0-9]+", value.strip()):
+        digits = value.strip().lstrip("0") or "0"
+        if len(digits) <= len(str(MAX_QUANTITY)):
+            number = int(digits)
+        else:
+            number = MAX_QUANTITY + 1  # too long to be in range
+    if number is None or not 0 <= number <= MAX_QUANTITY:
+        shown = "nothing" if value is None else repr(value)
+        if len(shown) > 40:
+            shown = shown[:37] + "..."
+        raise ImportRowError(
+            f"Row {row} of the {sheet} sheet: the quantity must be a whole "
+            f"number from 0 to {MAX_QUANTITY}, not {shown}."
+        )
+    return number
 
 
 class SpreadsheetTools:
@@ -306,7 +342,9 @@ class SpreadsheetTools:
                         item_sheet = self.convert_custom_incoming_format(workbook)[
                             "Warehouse Stock"
                         ]
-                    for row in item_sheet.iter_rows(min_row=2, values_only=True):
+                    for row_number, row in enumerate(
+                        item_sheet.iter_rows(min_row=2, values_only=True), start=2
+                    ):
                         data = {
                             item_field_mapping[headers[i]]: value
                             for i, value in enumerate(row)
@@ -317,6 +355,10 @@ class SpreadsheetTools:
                         sku = data.get("sku")
                         if not sku:
                             continue
+                        if "quantity" in data:
+                            data["quantity"] = import_quantity(
+                                data["quantity"], "Warehouse Stock", row_number
+                            )
                         excel_item_skus.add(sku)
                         obj, created = Item.objects.get_or_create(
                             sku=sku, defaults=data
@@ -363,7 +405,9 @@ class SpreadsheetTools:
                             cell.value
                             for cell in next(shop_item_sheet.iter_rows(max_row=1))
                         ]
-                    for row in shop_item_sheet.iter_rows(min_row=2, values_only=True):
+                    for row_number, row in enumerate(
+                        shop_item_sheet.iter_rows(min_row=2, values_only=True), start=2
+                    ):
                         raw_data = {
                             shop_item_field_mapping[headers[i]]: value
                             for i, value in enumerate(row)
@@ -373,6 +417,10 @@ class SpreadsheetTools:
                         item_sku = raw_data.pop("item__sku", None)
                         if not shop_username or not item_sku:
                             continue
+                        if "quantity" in raw_data:
+                            raw_data["quantity"] = import_quantity(
+                                raw_data["quantity"], "Shop Stock", row_number
+                            )
                         unique_shop_items_in_excel.add(item_sku)
                         try:
                             shop_user = User.objects.get(username=shop_username)
@@ -502,6 +550,10 @@ class SpreadsheetTools:
                                     )
                                     raise
             logger.info("handle_excel_upload completed successfully.")
+        except ImportRowError as e:
+            # A problem with the manager's own spreadsheet: say which row.
+            logger.info("Excel import refused: %s", str(e))
+            return Response({"detail": str(e)}, status=400)
         except Exception as e:
             logger.error("Error while importing Excel file: %s", str(e), exc_info=True)
             return Response({"detail": "Failed to upload stock data."}, status=400)

@@ -57,6 +57,7 @@ This is **not** a substitute for a professional third-party audit, and the app h
   - If records on the spreadsheet differ, the database is updated.
   - If records already in the database are not present on the spreadsheet, they are deleted from the database (this is optional and may be configured though a checkbox on the system admin page).
   - Spreadsheets larger than the maximum upload size set on the system admin page (2 MB by default) are refused, because loading a spreadsheet takes roughly 85 times its file size in memory; keep the limit low on a server with little memory.
+  - Quantities must be whole numbers from 0 to 2,147,483,647; an upload containing any other quantity is refused, with a message naming the row.
   - Excel spreadsheets may be uploaded either in the system default schema (i.e., what you get when you download the warehouse and shop inventories), or in a custom schema. If uploading a custom schema, a conversion function file may be added to translate your spreadsheet columns into the system schema (an example custom function is included).
 - **Customise Pagination**: Change displayed rows per table through the system admin page.
 

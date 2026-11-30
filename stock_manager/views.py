@@ -4,7 +4,7 @@ from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from rest_framework import mixins, viewsets
 from rest_framework.permissions import IsAuthenticated, AllowAny
-from .models import Item, ShopItem, TransferItem, Admin
+from .models import MAX_QUANTITY, Item, ShopItem, TransferItem, Admin
 from .serializers import ItemSerializer, ShopItemSerializer, TransferItemSerializer
 from .pagination import CustomPagination
 from django.contrib.auth.models import User  # For accessing the User model
@@ -423,6 +423,10 @@ def transfer_to_shop(
         transfer_quantity = int(transfer_quantity)
         if transfer_quantity <= 0:
             raise ValueError("Transfer quantity must be greater than zero.")
+        if transfer_quantity > MAX_QUANTITY:
+            raise ValueError(
+                f"Transfer quantity must be no more than {MAX_QUANTITY}."
+            )
         if item.quantity < transfer_quantity:
             raise ValueError("Not enough stock to transfer")
         if not complete:
@@ -469,9 +473,15 @@ def transfer_to_shop(
                 shop_item, _ = ShopItem.objects.get_or_create(
                     item=item, shop_user=shop_user
                 )
-                ShopItem.objects.filter(pk=shop_item.pk).update(
-                    quantity=F("quantity") + transfer_quantity
-                )
+                # The shop's stock may not go past the largest quantity the
+                # app stores; refusing here undoes the whole dispatch.
+                added = ShopItem.objects.filter(
+                    pk=shop_item.pk, quantity__lte=MAX_QUANTITY - transfer_quantity
+                ).update(quantity=F("quantity") + transfer_quantity)
+                if not added:
+                    raise ValueError(
+                        f"The shop would then hold more than {MAX_QUANTITY} of this item, the most the app can store."
+                    )
             item.refresh_from_db()
 
 

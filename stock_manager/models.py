@@ -2,12 +2,19 @@ from django.db import models
 from django.contrib.auth.models import User
 import re
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 
 # Override the __str__ method of the User model to return the username
 User.add_to_class("__str__", lambda self: self.username)
 
 DEFAULT_MAX_UPLOAD_SIZE_MB = 2
+
+# The largest stock quantity the app accepts: the most an integer column
+# holds on Django's other databases. SQLite goes higher, but spreadsheets
+# store numbers as floating point, which keeps whole numbers exact only up to
+# about 9 quadrillion, so larger values would not survive an export and
+# re-import.
+MAX_QUANTITY = 2_147_483_647
 
 
 class Admin(models.Model):
@@ -80,7 +87,9 @@ class Item(models.Model):
     sku = models.CharField(primary_key=True, unique=True, editable=True, max_length=100)
     description = models.CharField(max_length=250)
     retail_price = models.DecimalField(max_digits=10, decimal_places=2)
-    quantity = models.IntegerField(validators=[MinValueValidator(0)])
+    quantity = models.IntegerField(
+        validators=[MinValueValidator(0), MaxValueValidator(MAX_QUANTITY)]
+    )
     last_updated = models.DateTimeField(auto_now=True)
     is_active = models.BooleanField(default=True)  # Soft-delete flag
 
