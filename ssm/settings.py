@@ -1,23 +1,47 @@
 from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 import os
 
 load_dotenv()
 
 
-def get_bool_env(var_name):
-    return var_name.lower() in ("true", "1", "yes", "on")
+def env(name):
+    """
+    Return a required environment variable (usually set in the .env file).
+    A missing or empty one stops the app at startup with a message naming
+    it, instead of an unrelated crash further on.
+    """
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        raise ImproperlyConfigured(
+            f"The {name} environment variable is not set. Add it to the .env "
+            "file (.env_default lists every variable the app needs)."
+        )
+    return value
+
+
+def env_bool(name):
+    return env(name).strip().lower() in ("true", "1", "yes", "on")
+
+
+def env_int(name):
+    value = env(name)
+    try:
+        return int(value)
+    except ValueError:
+        raise ImproperlyConfigured(
+            f"The {name} environment variable must be a whole number, not {value!r}."
+        ) from None
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
+SECRET_KEY = env("DJANGO_SECRET_KEY")
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = get_bool_env(os.getenv("DJANGO_DEBUG"))
-ALLOWED_HOSTS = [
-    host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "").split(",")
-]
-ALLOW_PW_CHANGE = get_bool_env(os.getenv("ALLOW_PW_CHANGE"))
+DEBUG = env_bool("DJANGO_DEBUG")
+ALLOWED_HOSTS = [host.strip() for host in env("DJANGO_ALLOWED_HOSTS").split(",")]
+ALLOW_PW_CHANGE = env_bool("ALLOW_PW_CHANGE")
 # --- HTTPS / cookie hardening ---
 # Enabled automatically whenever DEBUG is off (i.e. any real deployment). The
 # app is intended to run behind a TLS-terminating reverse proxy, so trust its
@@ -72,8 +96,8 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "axes.middleware.AxesMiddleware",
 ]
-AXES_FAILURE_LIMIT = int(os.getenv("AXES_FAILURE_LIMIT"))
-AXES_COOLOFF_TIME = int(os.getenv("AXES_COOLOFF_TIME"))
+AXES_FAILURE_LIMIT = env_int("AXES_FAILURE_LIMIT")
+AXES_COOLOFF_TIME = env_int("AXES_COOLOFF_TIME")
 # Lock out by username only: the client IP is deliberately not logged (see
 # AXES_CLIENT_IP_CALLABLE below), so including "ip_address" here would give
 # every client the same null IP identity and one user's failures would lock
@@ -133,7 +157,7 @@ WSGI_APPLICATION = "ssm.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / os.environ.get("DB_NAME"),
+        "NAME": BASE_DIR / env("DB_NAME"),
     }
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -163,7 +187,7 @@ STATIC_URL = "/static/"
 STATIC_ROOT = os.path.join(BASE_DIR, "static")
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
-LOG_FILE = os.getenv("LOG_FILE")  # this directory & file needs to be created first!
+LOG_FILE = env("LOG_FILE")  # this directory & file needs to be created first!
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
