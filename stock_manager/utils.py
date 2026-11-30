@@ -235,6 +235,16 @@ class SpreadsheetTools:
                 {"detail": "Invalid file format. Please upload an .xlsx file."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        # Opening a workbook takes many times its file size in memory, so a
+        # file over the configured limit is refused before it is opened.
+        limit_mb = Admin.get_max_upload_size_mb()
+        if file_obj.size > limit_mb * 1024 * 1024:
+            return Response(
+                {
+                    "detail": f"The file is too large to upload; the limit is {limit_mb} MB, set under SSM > App Configuration > Configuration Options."
+                },
+                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            )
         item_field_mapping = {
             "SKU": "sku",
             "Description": "description",

@@ -56,6 +56,7 @@ This is **not** a substitute for a professional third-party audit, and the app h
   - If records exist in the spreadsheet but not in the database, they are added to the database.
   - If records on the spreadsheet differ, the database is updated.
   - If records already in the database are not present on the spreadsheet, they are deleted from the database (this is optional and may be configured though a checkbox on the system admin page).
+  - Spreadsheets larger than the maximum upload size set on the system admin page (2 MB by default) are refused, because loading a spreadsheet takes roughly 85 times its file size in memory; keep the limit low on a server with little memory.
   - Excel spreadsheets may be uploaded either in the system default schema (i.e., what you get when you download the warehouse and shop inventories), or in a custom schema. If uploading a custom schema, a conversion function file may be added to translate your spreadsheet columns into the system schema (an example custom function is included).
 - **Customise Pagination**: Change displayed rows per table through the system admin page.
 
@@ -122,7 +123,7 @@ The backend is still Django Rest Framework, while the frontend is now plain old 
 - Still in the admin section, create the 'managers', 'shop_users' and 'receive_mail' user groups.
 - It's recommended to assign all 'SSM | App Configuration' permissions to the 'managers' group.
 - Assign the warehouse manager user to the 'managers' group, the shop users to the 'shop_users' group, and those managers who you wish to receive notification emails to the 'receive_mail' group.
-- Still in the admin section, head to SSM > App Configuration > Configuration Options to switch on/off uploads, upload deletions, notification emails and shop user cancellations.
+- Still in the admin section, head to SSM > App Configuration > Configuration Options to switch on/off uploads, upload deletions, notification emails and shop user cancellations, and to set the maximum upload size.
     - Shop users cannot cancel a transfer request once they have sent it, unless 'Allow shop user cancellations' is switched on. It is off by default, because managers may be emailed the request and dispatch it before they see a cancellation in the app. Managers can always cancel.
 - If you wish to use the notification email feature, you'd need an account with a mail provider. The installation described here uses Sparkpost, but this may be changed in the settings provided the correct version of Anymail is installed (via Pip or Pipenv).
 

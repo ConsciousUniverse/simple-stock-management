@@ -7,11 +7,22 @@ from django.core.validators import MinValueValidator
 # Override the __str__ method of the User model to return the username
 User.add_to_class("__str__", lambda self: self.username)
 
+DEFAULT_MAX_UPLOAD_SIZE_MB = 2
+
 
 class Admin(models.Model):
     edit_lock = models.BooleanField(default=False)
     allow_uploads = models.BooleanField(default=False)
     allow_upload_deletions = models.BooleanField(default=False)
+    # Loading a spreadsheet takes roughly 85 times its file size in memory
+    # (measured with openpyxl), so larger uploads are refused before they are
+    # opened, to keep a server with little memory responsive.
+    max_upload_size_mb = models.PositiveIntegerField(
+        default=DEFAULT_MAX_UPLOAD_SIZE_MB,
+        validators=[MinValueValidator(1)],
+        verbose_name="Maximum upload size (MB)",
+        help_text="The largest spreadsheet a manager can upload. Loading a spreadsheet takes roughly 85 times its file size in memory, so keep this low on a server with little memory.",
+    )
     allow_email_notifications = models.BooleanField(default=False)
     allow_shop_user_cancellations = models.BooleanField(
         default=False,
@@ -55,6 +66,11 @@ class Admin(models.Model):
     def get_records_per_page():
         config = Admin.objects.first()
         return config.records_per_page if config else 25
+
+    @staticmethod
+    def get_max_upload_size_mb():
+        config = Admin.objects.first()
+        return config.max_upload_size_mb if config else DEFAULT_MAX_UPLOAD_SIZE_MB
 
     def __str__(self):
         return f"Configuration Options"

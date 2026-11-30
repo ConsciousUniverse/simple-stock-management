@@ -134,6 +134,65 @@ class TestImportPermissions:
         assert "Invalid file format" in response.json()["detail"]
 
 
+class TestImportSizeLimit:
+    """
+    Loading a spreadsheet takes many times its file size in memory, so a file
+    over the limit set on the Configuration Options page is refused before
+    the workbook is opened, to keep a server with little memory responsive.
+    """
+
+    MB = 1024 * 1024
+
+    @pytest.fixture
+    def one_mb_limit(self, uploads_enabled):
+        uploads_enabled.max_upload_size_mb = 1
+        uploads_enabled.save()
+        return uploads_enabled
+
+    @pytest.fixture
+    def opened(self, monkeypatch):
+        """Record each attempt to open a workbook, without parsing anything."""
+        calls = []
+        monkeypatch.setattr(
+            "stock_manager.utils.load_workbook", lambda *a, **k: calls.append(a)
+        )
+        return calls
+
+    def upload(self, client, size):
+        upload = SimpleUploadedFile("stock.xlsx", b"0" * size)
+        return client.post(IMPORT_URL, {"file": upload}, format="multipart")
+
+    def test_file_over_the_limit_is_refused_unopened(
+        self, manager_client, one_mb_limit, opened
+    ):
+        response = self.upload(manager_client, self.MB + 1)
+        assert response.status_code == 413
+        detail = response.json()["detail"]
+        assert "too large" in detail
+        assert "1 MB" in detail
+        assert "Configuration Options" in detail
+        assert opened == []
+
+    def test_file_at_the_limit_is_opened(self, manager_client, one_mb_limit, opened):
+        response = self.upload(manager_client, self.MB)
+        assert response.status_code != 413
+        assert len(opened) == 1
+
+    def test_limit_defaults_to_two_mb(self, manager_client, uploads_enabled, opened):
+        response = self.upload(manager_client, 2 * self.MB + 1)
+        assert response.status_code == 413
+        assert "2 MB" in response.json()["detail"]
+        assert opened == []
+
+    def test_small_workbook_still_imports(self, manager_client, one_mb_limit):
+        response = post_xlsx(
+            manager_client,
+            {"Warehouse Stock": [WAREHOUSE_HEADER, ["NEW-1", "Widget", "9.99", 5]]},
+        )
+        assert response.status_code == 200
+        assert Item.objects.filter(sku="NEW-1").exists()
+
+
 class TestImportWarehouseSheet:
     def test_creates_new_items(self, manager_client, uploads_enabled):
         response = post_xlsx(

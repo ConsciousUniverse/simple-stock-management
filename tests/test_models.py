@@ -17,6 +17,7 @@ class TestAdminModel:
         assert app_config.allow_email_notifications is False
         assert app_config.allow_shop_user_cancellations is False
         assert app_config.records_per_page == 25
+        assert app_config.max_upload_size_mb == 2
 
     def test_static_accessors_reflect_saved_values(self, app_config):
         app_config.edit_lock = True
@@ -25,6 +26,7 @@ class TestAdminModel:
         app_config.allow_email_notifications = True
         app_config.allow_shop_user_cancellations = True
         app_config.records_per_page = 7
+        app_config.max_upload_size_mb = 9
         app_config.save()
 
         assert Admin.is_edit_locked() is True
@@ -33,6 +35,7 @@ class TestAdminModel:
         assert Admin.is_allow_email_notifications() is True
         assert Admin.is_allow_shop_user_cancellations() is True
         assert Admin.get_records_per_page() == 7
+        assert Admin.get_max_upload_size_mb() == 9
 
     def test_str(self, app_config):
         assert str(app_config) == "Configuration Options"
@@ -45,6 +48,12 @@ class TestAdminModel:
         assert Admin.is_allow_email_notifications() is False
         assert Admin.is_allow_shop_user_cancellations() is False
         assert Admin.get_records_per_page() == 25
+        assert Admin.get_max_upload_size_mb() == 2
+
+    def test_upload_size_limit_must_be_at_least_one_mb(self, app_config):
+        app_config.max_upload_size_mb = 0
+        with pytest.raises(ValidationError):
+            app_config.full_clean()
 
 
 class TestItemModel:
