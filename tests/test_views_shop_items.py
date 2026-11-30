@@ -66,22 +66,6 @@ class TestShopItemList:
         response = shop_client.get("/api/shop_items/")
         assert result_field(response, "item_sku") == ["SECOND", "FIRST"]
 
-    def test_retrieve_by_item_sku(self, shop_client, shop_user, make_item):
-        ShopItem.objects.create(
-            shop_user=shop_user, item=make_item(sku="SKU-1"), quantity=4
-        )
-        response = shop_client.get("/api/shop_items/SKU-1/")
-        assert response.status_code == 200
-        assert response.json()["quantity"] == 4
-
-    def test_cannot_retrieve_other_users_shop_item(
-        self, shop_client, other_shop_user, make_item
-    ):
-        ShopItem.objects.create(
-            shop_user=other_shop_user, item=make_item(sku="SKU-1"), quantity=4
-        )
-        assert shop_client.get("/api/shop_items/SKU-1/").status_code == 404
-
 
 class TestTransferItemList:
     def test_anonymous_denied(self, api_client):

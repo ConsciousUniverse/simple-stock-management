@@ -192,7 +192,7 @@ class TestReadOnlyStockViewsets:
 
     def test_shop_items_reject_delete(self, shop_client, shop_user, make_item):
         ShopItem.objects.create(shop_user=shop_user, item=make_item(sku="SKU-1"), quantity=1)
-        assert shop_client.delete("/api/shop_items/SKU-1/").status_code == 405
+        assert shop_client.delete("/api/shop_items/SKU-1/").status_code == 404
         assert ShopItem.objects.filter(item__sku="SKU-1").exists()
 
     def test_transfer_items_reject_create(self, shop_client):
@@ -202,7 +202,7 @@ class TestReadOnlyStockViewsets:
         TransferItem.objects.create(
             shop_user=shop_user, item=make_item(sku="SKU-1"), quantity=1
         )
-        assert shop_client.delete("/api/transfer_items/SKU-1/").status_code == 405
+        assert shop_client.delete("/api/transfer_items/SKU-1/").status_code == 404
         assert TransferItem.objects.filter(item__sku="SKU-1").exists()
 
     def test_reads_still_work(self, shop_client):
@@ -582,3 +582,49 @@ class TestApiRootAndFormatSuffixesRemoved:
     def test_lists_still_work(self, manager_client):
         for url in ("/api/items/", "/api/shop_items/", "/api/transfer_items/"):
             assert manager_client.get(url).status_code == 200
+
+
+class TestUnusedApiActionsRemoved:
+    """
+    Attack-surface reduction: the API only offers what the page uses. Items:
+    list, create, update with PUT and delete; no single-item read and no PATCH.
+    Shop stock and transfer requests: the list only, with no single-item
+    address at all.
+    """
+
+    def test_single_item_read_is_refused(self, manager_client, make_item):
+        make_item(sku="SKU-1")
+        assert manager_client.get("/api/items/SKU-1/").status_code == 405
+
+    def test_patch_is_refused(self, manager_client, make_item):
+        item = make_item(sku="SKU-1", quantity=10)
+        response = manager_client.patch(
+            "/api/items/SKU-1/", {"sku": "SKU-1", "quantity": 3}, format="json"
+        )
+        assert response.status_code == 405
+        item.refresh_from_db()
+        assert item.quantity == 10
+
+    def test_put_and_delete_still_work(self, manager_client, make_item):
+        make_item(sku="SKU-1", quantity=10)
+        response = manager_client.put(
+            "/api/items/SKU-1/", {"sku": "SKU-1", "quantity": 3}, format="json"
+        )
+        assert response.status_code == 200
+        assert manager_client.delete("/api/items/SKU-1/").status_code == 204
+
+    def test_shop_stock_has_no_single_item_address(
+        self, shop_client, shop_user, make_item
+    ):
+        ShopItem.objects.create(
+            shop_user=shop_user, item=make_item(sku="SKU-1"), quantity=4
+        )
+        assert shop_client.get("/api/shop_items/SKU-1/").status_code == 404
+
+    def test_transfer_requests_have_no_single_item_address(
+        self, shop_client, shop_user, make_item
+    ):
+        TransferItem.objects.create(
+            shop_user=shop_user, item=make_item(sku="SKU-1"), quantity=4
+        )
+        assert shop_client.get("/api/transfer_items/SKU-1/").status_code == 404

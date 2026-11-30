@@ -2,7 +2,7 @@ import logging
 import re
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
-from rest_framework import viewsets
+from rest_framework import mixins, viewsets
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from .models import Item, ShopItem, TransferItem, Admin
 from .serializers import ItemSerializer, ShopItemSerializer, TransferItemSerializer
@@ -40,7 +40,16 @@ def allowed_ordering(request, allowed):
 
 
 # API View
-class ItemViewSet(viewsets.ModelViewSet):
+class ItemViewSet(
+    mixins.ListModelMixin,
+    mixins.CreateModelMixin,
+    mixins.UpdateModelMixin,
+    mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    # Only what the page uses: list, create, update with PUT and delete. There
+    # is no single-item read, and PATCH is refused.
+    http_method_names = ["get", "post", "put", "delete"]
     queryset = Item.objects.filter(is_active=True)
     serializer_class = ItemSerializer
     lookup_field = "sku"
@@ -146,12 +155,13 @@ class ItemViewSet(viewsets.ModelViewSet):
             return Response({"error": "Item not found."}, status=status.HTTP_404_NOT_FOUND)
 
 
-class ShopItemViewSet(viewsets.ReadOnlyModelViewSet):
-    # Read-only: shop stock is only ever moved via the transfer/complete
-    # endpoints, so this collection exposes no write verbs.
+class ShopItemViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
+    # List only: shop stock is only ever moved via the transfer/complete
+    # endpoints, and the page reads the whole list, so this collection exposes
+    # no write verbs and no single-item address.
+    http_method_names = ["get"]
     queryset = ShopItem.objects.all()
     serializer_class = ShopItemSerializer
-    lookup_field = "item__sku"
     permission_classes = [IsAuthenticated]
     pagination_class = CustomPagination
     # The columns the page sorts by; any other ordering value is ignored.
@@ -195,13 +205,14 @@ class ShopItemViewSet(viewsets.ReadOnlyModelViewSet):
         return queryset
 
 
-class TransferItemViewSet(viewsets.ReadOnlyModelViewSet):
-    # Read-only: transfers are created via /api/transfer/ and dispatched or
-    # cancelled via /api/complete-transfer/, so this collection exposes no
-    # write verbs.
+class TransferItemViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
+    # List only: transfers are created via /api/transfer/ and dispatched or
+    # cancelled via /api/complete-transfer/, and the page reads the whole
+    # list, so this collection exposes no write verbs and no single-item
+    # address.
+    http_method_names = ["get"]
     queryset = TransferItem.objects.all()
     serializer_class = TransferItemSerializer
-    lookup_field = "item__sku"
     permission_classes = [IsAuthenticated]
     pagination_class = CustomPagination
     # The columns the page sorts by; any other ordering value is ignored.
