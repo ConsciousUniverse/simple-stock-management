@@ -114,3 +114,92 @@ class TestPasswordChangeToggle:
         finally:
             settings.ALLOW_PW_CHANGE = True
             self.reload_urlconf()
+
+
+class TestPasswordChangeLockout:
+    """
+    Three strikes on the change password page: each wrong current password
+    counts as a failed login for the user (django-axes; AXES_FAILURE_LIMIT is
+    3 in test settings), and the third logs the user out and locks the
+    account, as at the login page. The page is otherwise unchanged.
+    """
+
+    URL = "/accounts/password_change/"
+
+    @pytest.fixture(autouse=True)
+    def axes_enabled(self, settings):
+        settings.AXES_ENABLED = True
+
+    def change(self, client, old_password, new1="Brand-new-pass-77", new2=None):
+        return client.post(
+            self.URL,
+            {
+                "old_password": old_password,
+                "new_password1": new1,
+                "new_password2": new2 or new1,
+            },
+        )
+
+    def test_third_wrong_current_password_logs_out_and_locks(self, client, shop_user):
+        client.force_login(shop_user)
+        assert self.change(client, "wrong-1").status_code == 200
+        assert self.change(client, "wrong-2").status_code == 200
+        assert self.change(client, "wrong-3").status_code == 429
+        # Logged out: the page now asks for a login.
+        response = client.get(self.URL)
+        assert response.status_code == 302
+        assert response.url.startswith(LOGIN_URL)
+        # Locked: even the right password is refused at the login page.
+        response = client.post(
+            LOGIN_URL, {"username": "shop1", "password": "test-pass-123"}
+        )
+        assert response.status_code == 429
+        shop_user.refresh_from_db()
+        assert shop_user.check_password("test-pass-123")
+
+    def test_two_wrong_then_right_changes_the_password(self, client, shop_user):
+        client.force_login(shop_user)
+        self.change(client, "wrong-1")
+        self.change(client, "wrong-2")
+        response = self.change(client, "test-pass-123")
+        assert response.status_code == 302
+        assert response.url == "/accounts/password_change/done/"
+        shop_user.refresh_from_db()
+        assert shop_user.check_password("Brand-new-pass-77")
+
+    def test_other_form_mistakes_are_not_strikes(self, client, shop_user):
+        # Mismatched new passwords with the right current password are not
+        # guesses at the password, so they do not count.
+        client.force_login(shop_user)
+        for _ in range(3):
+            response = self.change(
+                client, "test-pass-123", "Brand-new-pass-77", "Different-pass-88"
+            )
+            assert response.status_code == 200
+        assert self.change(client, "test-pass-123").status_code == 302
+
+    def test_strikes_are_per_user(self, client, shop_user, other_shop_user):
+        client.force_login(shop_user)
+        for attempt in range(3):
+            self.change(client, f"wrong-{attempt}")
+        response = client.post(
+            LOGIN_URL, {"username": "shop2", "password": "test-pass-123"}
+        )
+        assert response.status_code == 302
+
+    def test_strikes_add_up_with_failed_logins(self, client, shop_user):
+        for _ in range(2):
+            client.post(LOGIN_URL, {"username": "shop1", "password": "wrong-password"})
+        client.force_login(shop_user)
+        assert self.change(client, "wrong-3").status_code == 429
+
+    def test_submitted_passwords_are_not_stored(self, client, shop_user):
+        from axes.models import AccessAttempt
+
+        client.force_login(shop_user)
+        self.change(client, "Guessed-old-pass-1", "Secret-new-pass-2")
+        attempts = AccessAttempt.objects.filter(username="shop1")
+        assert attempts.exists()
+        stored = " ".join(attempts.values_list("post_data", flat=True))
+        assert "Guessed-old-pass-1" not in stored
+        assert "Secret-new-pass-2" not in stored

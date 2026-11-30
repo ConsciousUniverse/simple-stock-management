@@ -108,6 +108,16 @@ AXES_CLIENT_IP_CALLABLE = lambda x: None  # Disable logging IP
 # that advice does not apply here: with the client IP nulled above, every
 # request shares one IP identity and the lockout would become global.
 SILENCED_SYSTEM_CHECKS = ["axes.W006"]
+# Masked in the form data axes stores with each failed attempt: axes always
+# masks "password", but a wrong current password on the change password page
+# also counts as a failed attempt, and that form has three password fields.
+AXES_SENSITIVE_PARAMETERS = [
+    "username",
+    "ip_address",
+    "old_password",
+    "new_password1",
+    "new_password2",
+]
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",

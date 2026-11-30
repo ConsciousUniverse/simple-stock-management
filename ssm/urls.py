@@ -4,6 +4,8 @@ from django.urls import path, include
 from django.conf import settings
 from django.views.generic import RedirectView
 
+from .views import PasswordChangeWithLockoutView
+
 urlpatterns = []
 
 if not getattr(settings, "ALLOW_PW_CHANGE", True):
@@ -21,9 +23,11 @@ urlpatterns += [
     # by email even when ALLOW_PW_CHANGE is off.
     path("accounts/login/", auth_views.LoginView.as_view(), name="login"),
     path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
+    # The app's own password change page, with three strikes for a wrong
+    # current password (see ssm/views.py).
     path(
         "accounts/password_change/",
-        auth_views.PasswordChangeView.as_view(),
+        PasswordChangeWithLockoutView.as_view(),
         name="password_change",
     ),
     path(
