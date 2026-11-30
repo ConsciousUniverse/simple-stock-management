@@ -99,6 +99,9 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "stock_manager.pagination.CustomPagination",
     # The page only asks for JSON, so the browsable API's HTML pages are off.
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    # No descriptions of the endpoints in answer to OPTIONS (it gets a 405);
+    # the page is on the same site as the API, so browsers never need it.
+    "DEFAULT_METADATA_CLASS": None,
 }
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/accounts/login/"

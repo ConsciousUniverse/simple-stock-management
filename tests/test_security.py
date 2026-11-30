@@ -515,3 +515,19 @@ class TestBrowsableApiRemoved:
 
     def test_site_login_page_still_works(self, client):
         assert client.get("/accounts/login/").status_code == 200
+
+
+class TestOptionsDescriptionsRemoved:
+    """
+    Attack-surface reduction: DRF answers OPTIONS with a description of each
+    endpoint and its fields. The page is served from the same site as the API,
+    so browsers never need OPTIONS, and it is refused.
+    """
+
+    @pytest.mark.parametrize(
+        "url", ["/api/items/", "/api/transfer/", "/api/app_config/"]
+    )
+    def test_options_is_refused(self, manager_client, url):
+        response = manager_client.options(url)
+        assert response.status_code == 405
+        assert "actions" not in response.content.decode()
