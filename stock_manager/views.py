@@ -469,14 +469,24 @@ def transfer_to_shop(
 def submit_transfer_request(request):
     try:
         if not Admin.is_edit_locked():
-            queryset = TransferItem.objects.filter(
-                shop_user=request.user.id, ordered=False
+            # Mark the requests as sent before emailing the managers, so the
+            # email lists exactly the requests that were marked, and a cancel,
+            # amendment or new request made while the email is going out is
+            # handled as it would be after any send.
+            unsent_ids = list(
+                TransferItem.objects.filter(
+                    shop_user=request.user.id, ordered=False
+                ).values_list("id", flat=True)
             )
-            if queryset.exists():
-                # send notification email
+            marked = TransferItem.objects.filter(
+                id__in=unsent_ids, ordered=False
+            ).update(ordered=True)
+            if marked:
                 SendEmail().compose(
                     records=list(
-                        queryset.values(
+                        TransferItem.objects.filter(
+                            id__in=unsent_ids, ordered=True
+                        ).values(
                             "id",
                             "item__sku",
                             "item__description",
@@ -487,8 +497,6 @@ def submit_transfer_request(request):
                     user=request.user,
                     notification_type=SendEmail.EmailType.STOCK_TRANSFER,
                 )
-                # update records ordered status to True
-                queryset.update(ordered=True)
             else:
                 return Response(
                     {"detail": "There were no outstanding items to request!"},

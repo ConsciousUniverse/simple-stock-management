@@ -340,6 +340,129 @@ class TestSubmitTransferRequest:
         assert len(mailoutbox) == 0
 
 
+class TestSubmitTransferRequestOrder:
+    """
+    The requests are marked as sent before the managers are emailed, so the
+    email lists exactly the requests that were sent, and a shop user acting on
+    their own page while the email is going out is treated as acting on sent
+    requests.
+    """
+
+    URL = "/api/submit-transfer-request/"
+
+    @pytest.fixture
+    def email_on(self, groups, app_config):
+        from django.contrib.auth.models import User
+
+        recipient = User.objects.create_user(
+            username="warehouse", password="x", email="warehouse@example.com"
+        )
+        recipient.groups.add(groups["receive_mail"])
+        app_config.allow_email_notifications = True
+        app_config.save()
+        return app_config
+
+    @staticmethod
+    def while_email_goes_out(monkeypatch, action):
+        """Run `action` while the notification email is being sent."""
+        from email_service.email import SendEmail
+
+        real_compose = SendEmail.compose
+
+        def compose(self, *args, **kwargs):
+            action()
+            return real_compose(self, *args, **kwargs)
+
+        monkeypatch.setattr(SendEmail, "compose", compose)
+
+    def test_requests_are_marked_sent_before_the_email(
+        self, shop_client, shop_user, email_on, make_item, monkeypatch
+    ):
+        TransferItem.objects.create(
+            shop_user=shop_user, item=make_item(sku="SKU-A"), quantity=1
+        )
+        TransferItem.objects.create(
+            shop_user=shop_user, item=make_item(sku="SKU-B"), quantity=1
+        )
+        unsent_while_emailing = []
+        self.while_email_goes_out(
+            monkeypatch,
+            lambda: unsent_while_emailing.append(
+                TransferItem.objects.filter(shop_user=shop_user, ordered=False).count()
+            ),
+        )
+        response = shop_client.post(self.URL, {}, format="json")
+        assert response.status_code == 200
+        assert unsent_while_emailing == [0]
+
+    def test_cancel_while_the_email_goes_out_is_refused(
+        self, shop_client, shop_user, email_on, make_item, monkeypatch, mailoutbox
+    ):
+        from django.core.exceptions import PermissionDenied
+
+        item = make_item(sku="SKU-A")
+        TransferItem.objects.create(shop_user=shop_user, item=item, quantity=1)
+        refused = []
+
+        def cancel():
+            try:
+                transfer_to_shop(item, shop_user, 0, cancel=True)
+            except PermissionDenied:
+                refused.append(True)
+
+        self.while_email_goes_out(monkeypatch, cancel)
+        response = shop_client.post(self.URL, {}, format="json")
+        assert response.status_code == 200
+        assert refused == [True]
+        assert TransferItem.objects.filter(
+            shop_user=shop_user, item=item, ordered=True
+        ).exists()
+        assert "SKU-A" in mailoutbox[0].body
+
+    def test_request_added_while_the_email_goes_out_stays_unsent(
+        self, shop_client, shop_user, email_on, make_item, monkeypatch, mailoutbox
+    ):
+        TransferItem.objects.create(
+            shop_user=shop_user, item=make_item(sku="SKU-A"), quantity=1
+        )
+        late = make_item(sku="SKU-LATE")
+        self.while_email_goes_out(
+            monkeypatch, lambda: transfer_to_shop(late, shop_user, 2)
+        )
+        response = shop_client.post(self.URL, {}, format="json")
+        assert response.status_code == 200
+        assert TransferItem.objects.get(shop_user=shop_user, item=late).ordered is False
+        assert "SKU-A" in mailoutbox[0].body
+        assert "SKU-LATE" not in mailoutbox[0].body
+
+    def test_no_email_when_the_requests_go_before_they_are_marked(
+        self, shop_client, shop_user, email_on, make_item, mailoutbox
+    ):
+        # A request cancelled at the moment the send marks it leaves nothing
+        # to send, so no email goes out and the shop user is told so.
+        TransferItem.objects.create(
+            shop_user=shop_user, item=make_item(sku="SKU-A"), quantity=1
+        )
+        done = []
+
+        def wrapper(execute, sql, params, many, context):
+            if (
+                not done
+                and sql.lstrip().upper().startswith("UPDATE")
+                and "stock_manager_transferitem" in sql
+            ):
+                done.append(True)
+                TransferItem.objects.filter(shop_user=shop_user).delete()
+            return execute(sql, params, many, context)
+
+        with connection.execute_wrapper(wrapper):
+            response = shop_client.post(self.URL, {}, format="json")
+        assert done
+        assert response.status_code == 400
+        assert "no outstanding items" in response.json()["detail"]
+        assert len(mailoutbox) == 0
+
+
 class TestCompleteTransfer:
     """POST /api/complete-transfer/ — manager dispatch or cancellation."""
 
