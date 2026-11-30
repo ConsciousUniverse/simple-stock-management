@@ -628,3 +628,38 @@ class TestUnusedApiActionsRemoved:
             shop_user=shop_user, item=make_item(sku="SKU-1"), quantity=4
         )
         assert shop_client.get("/api/transfer_items/SKU-1/").status_code == 404
+
+
+class TestPasswordResetPagesRemoved:
+    """
+    Attack-surface reduction: Django's password reset pages came in with its
+    account URLs, but nothing in the app links to them, and they let a
+    password be reset by email even when ALLOW_PW_CHANGE is off. Only the
+    login, logout and password change pages remain.
+    """
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "/accounts/password_reset/",
+            "/accounts/password_reset/done/",
+            "/accounts/reset/MQ/set-password/",
+            "/accounts/reset/done/",
+        ],
+    )
+    def test_reset_pages_are_gone(self, client, url):
+        assert client.get(url).status_code == 404
+
+    def test_reset_request_sends_no_email(self, client, shop_user, mailoutbox):
+        response = client.post(
+            "/accounts/password_reset/", {"email": "shop1@example.com"}
+        )
+        assert response.status_code == 404
+        assert len(mailoutbox) == 0
+
+    def test_account_pages_still_work(self, client, shop_user):
+        assert client.get("/accounts/login/").status_code == 200
+        client.force_login(shop_user)
+        assert client.get("/accounts/password_change/").status_code == 200
+        assert client.get("/accounts/password_change/done/").status_code == 200
+        assert client.post("/accounts/logout/").status_code == 302

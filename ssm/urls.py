@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.contrib.auth import views as auth_views
 from django.urls import path, include
 from django.conf import settings
 from django.views.generic import RedirectView
@@ -15,5 +16,19 @@ if not getattr(settings, "ALLOW_PW_CHANGE", True):
 urlpatterns += [
     path("", include("stock_manager.urls")),
     path("admin/", admin.site.urls),
-    path("accounts/", include("django.contrib.auth.urls")),
+    # Only the account pages the app uses. Django's password reset pages are
+    # left out: nothing links to them, and they would let a password be reset
+    # by email even when ALLOW_PW_CHANGE is off.
+    path("accounts/login/", auth_views.LoginView.as_view(), name="login"),
+    path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path(
+        "accounts/password_change/",
+        auth_views.PasswordChangeView.as_view(),
+        name="password_change",
+    ),
+    path(
+        "accounts/password_change/done/",
+        auth_views.PasswordChangeDoneView.as_view(),
+        name="password_change_done",
+    ),
 ]
