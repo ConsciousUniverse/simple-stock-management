@@ -15,6 +15,5 @@ if not getattr(settings, "ALLOW_PW_CHANGE", True):
 urlpatterns += [
     path("", include("stock_manager.urls")),
     path("admin/", admin.site.urls),
-    path("api/", include("stock_manager.urls")),
     path("accounts/", include("django.contrib.auth.urls")),
 ]

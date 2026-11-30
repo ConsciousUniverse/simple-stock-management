@@ -531,3 +531,28 @@ class TestOptionsDescriptionsRemoved:
         response = manager_client.options(url)
         assert response.status_code == 405
         assert "actions" not in response.content.decode()
+
+
+class TestRoutesServedOnce:
+    """
+    Attack-surface reduction: the app's routes were included twice, once at
+    the site root and once under /api/, so every endpoint also answered under
+    /api/api/. Each route is now served once, at the address the page uses.
+    """
+
+    def test_doubled_api_addresses_are_gone(self, manager_client, make_item):
+        make_item()
+        assert manager_client.get("/api/api/items/").status_code == 404
+        assert manager_client.get("/api/api/app_config/").status_code == 404
+        assert manager_client.post("/api/api/transfer/", {}).status_code == 404
+
+    def test_user_details_only_at_the_page_address(self, shop_client):
+        assert shop_client.get("/auth/user/").status_code == 404
+        assert shop_client.get("/api/auth/user/").status_code == 200
+
+    def test_page_addresses_still_work(self, client, manager, make_item):
+        make_item()
+        client.force_login(manager)
+        assert client.get("/").status_code == 200
+        assert client.get("/api/items/").status_code == 200
+        assert client.get("/api/app_config/").status_code == 200

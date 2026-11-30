@@ -35,7 +35,7 @@ router.register(r"transfer_items", TransferItemViewSet)
 urlpatterns = [
     path("", index, name="index"),
     path("api/", include(router.urls)),
-    path("auth/user/", get_user, name="get_user"),  # Custom user endpoint
+    path("api/auth/user/", get_user, name="get_user"),  # Custom user endpoint
     path("api/transfer/", transfer_item, name="transfer_item"),
     path(
         "api/submit-transfer-request/",
